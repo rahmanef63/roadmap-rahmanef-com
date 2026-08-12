@@ -8,20 +8,28 @@ export type Mark = Status | "none";
 
 export const STATUS_ORDER: Status[] = ["learning", "done", "skipped"];
 
-export const STATUS_META: Record<Status, { label: string; dot: string; box: string }> = {
+// `glyph` is what makes the state readable without color — the marker shows a
+// shape as well as a hue (CHECKLIST §4: nothing by color alone).
+export const STATUS_META: Record<
+  Status,
+  { label: string; glyph: string; dot: string; box: string }
+> = {
   done: {
     label: "Done",
-    dot: "bg-accent",
+    glyph: "✓",
+    dot: "border-accent bg-accent text-accent-foreground",
     box: "border-accent/50 bg-accent/[0.07] text-foreground",
   },
   learning: {
     label: "Learning",
-    dot: "bg-accent/40 ring-2 ring-accent/40",
+    glyph: "•",
+    dot: "border-accent text-accent",
     box: "border-accent/30 text-foreground",
   },
   skipped: {
     label: "Skipped",
-    dot: "bg-muted-foreground/40",
+    glyph: "–",
+    dot: "border-border-hover text-muted-foreground",
     box: "border-border text-muted-foreground line-through decoration-muted-foreground/50",
   },
 };

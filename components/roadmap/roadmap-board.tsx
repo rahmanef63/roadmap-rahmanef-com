@@ -7,11 +7,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/errors";
 import { useToast } from "@/components/toast";
-import { STATUS_META, nextMark, percentDone, type Mark, type Status } from "@/lib/status";
-import type { Roadmap, Topic } from "@/lib/roadmaps";
+import { nextMark, percentDone, type Mark, type Status } from "@/lib/status";
+import type { Roadmap } from "@/lib/roadmaps";
+import { MilestoneRow } from "./milestone-row";
 import { ProgressBar } from "./progress-bar";
 import { TopicPanel } from "./topic-panel";
 
@@ -87,31 +87,22 @@ export function RoadmapBoard({ roadmap }: { roadmap: Roadmap }) {
         </div>
       </header>
 
-      <ol className="relative mt-10 space-y-12 border-l border-border pl-6 sm:pl-10">
+      {/* The flow diagram. The spine is one dashed line down the middle that the
+          milestone chips sit on; each row branches its topics off to one side. */}
+      <ol className="relative mt-12 space-y-10">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px border-l border-dashed border-border sm:block"
+        />
         {roadmap.milestones.map((m, i) => (
-          <li key={m.id}>
-            <span
-              aria-hidden
-              className="absolute -left-[7px] mt-1.5 size-3.5 rounded-full border border-border bg-background"
-            />
-            <h2 className="text-lg font-semibold tracking-tight">
-              <span className="mr-3 font-mono text-xs tracking-widest text-accent">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              {m.title}
-            </h2>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {m.topics.map((t) => (
-                <TopicButton
-                  key={t.id}
-                  topic={t}
-                  status={marks[t.id]}
-                  onOpen={() => setOpenId(t.id)}
-                  onCycle={() => mark(t.id, nextMark(marks[t.id] ?? "none"))}
-                />
-              ))}
-            </div>
-          </li>
+          <MilestoneRow
+            key={m.id}
+            milestone={m}
+            index={i}
+            marks={marks}
+            onOpen={(t) => setOpenId(t.id)}
+            onCycle={(t) => mark(t.id, nextMark(marks[t.id] ?? "none"))}
+          />
         ))}
       </ol>
 
@@ -121,36 +112,6 @@ export function RoadmapBoard({ roadmap }: { roadmap: Roadmap }) {
         onMark={(status) => open && mark(open.id, status)}
         onClose={() => setOpenId(null)}
       />
-    </div>
-  );
-}
-
-function TopicButton({
-  topic,
-  status,
-  onOpen,
-  onCycle,
-}: {
-  topic: Topic;
-  status?: Status;
-  onOpen: () => void;
-  onCycle: () => void;
-}) {
-  const meta = status ? STATUS_META[status] : null;
-  return (
-    <div className={cn("card flex items-center gap-3 px-3 py-2.5 transition-colors", meta?.box)}>
-      <button
-        type="button"
-        onClick={onCycle}
-        aria-label={`Mark ${topic.title}${status ? ` (currently ${STATUS_META[status].label.toLowerCase()})` : ""}`}
-        className={cn(
-          "size-4 shrink-0 rounded-full border border-border-hover transition-colors",
-          meta?.dot,
-        )}
-      />
-      <button type="button" onClick={onOpen} className="flex-1 text-left text-sm">
-        {topic.title}
-      </button>
     </div>
   );
 }
