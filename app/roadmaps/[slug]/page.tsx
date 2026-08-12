@@ -25,7 +25,15 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const roadmap = await fetchQuery(api.roadmaps.getBySlug, { slug });
-  if (!roadmap) return {};
+  // ponytail: a slug nobody published still answers 200 — `force-static` above
+  // means Next serves the not-found body from the cache instead of a 404 status,
+  // and the slug space is infinite, so that is a soft-404 a crawler would index.
+  // `noindex` is what closes the SEO hole without giving up the prerender.
+  // Ceiling: the STATUS stays 200. A real 404 needs either `dynamicParams = false`
+  // (and then a newly published roadmap 404s until the next build, which breaks
+  // the five-minute promise in README) or Cache Components (`use cache`), which
+  // is a next.config change for the whole app.
+  if (!roadmap) return { title: "Not found", robots: { index: false } };
   const url = `/roadmaps/${roadmap.slug}`;
   return {
     title: roadmap.title,

@@ -47,6 +47,10 @@ drive the flow in the browser. Or ask your AI tool for **`/ship-check`**
 - [ ] Every new public route exports its own `metadata` (title + description)
 - [ ] Every new public route is added to `app/sitemap.ts`
 - [ ] Private routes are **not** in the sitemap and don't leak data in metadata
+- [ ] An unpublished or misspelled roadmap slug answers **200**, not 404 — a
+      `force-static` route serves the not-found body from the cache. It carries
+      `robots: noindex` so a crawler can't index the soft-404
+      (`app/roadmaps/[slug]/page.tsx`); the status code is the known ceiling
 - [ ] One `<h1>` per page, headings in order, real link text (not "click here")
 - [ ] `SITE_URL` (or Vercel's production domain) is correct — canonical, OG, and
       sitemap URLs are all derived from it (`lib/site.ts` → `siteUrl()`)
