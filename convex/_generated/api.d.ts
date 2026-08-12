@@ -21,7 +21,6 @@ import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as progress from "../progress.js";
 import type * as roadmaps from "../roadmaps.js";
-import type * as seed from "../seed.js";
 import type * as users from "../users.js";
 
 import type {
@@ -44,7 +43,6 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   progress: typeof progress;
   roadmaps: typeof roadmaps;
-  seed: typeof seed;
   users: typeof users;
 }>;
 
