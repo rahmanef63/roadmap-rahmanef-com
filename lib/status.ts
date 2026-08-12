@@ -8,29 +8,35 @@ export type Mark = Status | "none";
 
 export const STATUS_ORDER: Status[] = ["learning", "done", "skipped"];
 
-// `glyph` is what makes the state readable without color — the marker shows a
-// shape as well as a hue (CHECKLIST §4: nothing by color alone).
+// DONE RECEDES. The board's job is to show what is LEFT, so `done` greys out
+// and `learning` is the only state that spends the accent — the thing you are
+// doing now is the thing that should catch your eye. (Before this, done and
+// learning both glowed amber and the board read as "what I've touched".)
+//
+// Three orthogonal signals — glyph, weight, line-through — so no state is
+// carried by hue alone (CHECKLIST §4). Line-through is `skipped` only: it is
+// what separates "I resolved this by not doing it" from "I did it".
 export const STATUS_META: Record<
   Status,
   { label: string; glyph: string; dot: string; box: string }
 > = {
-  done: {
-    label: "Done",
-    glyph: "✓",
-    dot: "border-accent bg-accent text-accent-foreground",
-    box: "border-accent/50 bg-accent/[0.07] text-foreground",
-  },
   learning: {
     label: "Learning",
     glyph: "•",
     dot: "border-accent text-accent",
-    box: "border-accent/30 text-foreground",
+    box: "border-accent/40 text-foreground",
+  },
+  done: {
+    label: "Done",
+    glyph: "✓",
+    dot: "border-border-hover bg-card-hover text-muted-foreground",
+    box: "border-border text-muted-foreground",
   },
   skipped: {
     label: "Skipped",
     glyph: "–",
-    dot: "border-border-hover text-muted-foreground",
-    box: "border-border text-muted-foreground line-through decoration-muted-foreground/50",
+    dot: "border-border text-muted-foreground/70",
+    box: "border-border text-muted-foreground/70 line-through decoration-muted-foreground/40",
   },
 };
 
@@ -42,8 +48,16 @@ export function nextMark(current: Mark): Mark {
   return "learning";
 }
 
-export function percentDone(marks: Record<string, Status>, total: number) {
+/** Clicking a mark you already have clears it — the panel's buttons and the
+ *  board's modifier gestures both mean "toggle", not "set". */
+export function toggleMark(current: Mark | undefined, target: Status): Mark {
+  return current === target ? "none" : target;
+}
+
+// Progress counts a SKIP as resolved, not as pending — roadmap.sh's rule, and
+// the honest one: a topic you decided not to learn is not work left to do.
+export function progressPercent(marks: Record<string, Status>, total: number) {
   if (total === 0) return 0;
-  const done = Object.values(marks).filter((s) => s === "done").length;
-  return Math.round((done / total) * 100);
+  const resolved = Object.values(marks).filter((s) => s === "done" || s === "skipped").length;
+  return Math.round((resolved / total) * 100);
 }

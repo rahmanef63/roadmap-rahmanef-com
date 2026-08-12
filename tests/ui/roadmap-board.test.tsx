@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/toast";
 import { RoadmapBoard } from "@/components/roadmap/roadmap-board";
-import { frontend } from "@/lib/roadmaps/frontend";
+import { frontend } from "./fixtures";
 import { expectNoA11yViolations } from "./axe";
 
 const setMark = vi.fn();
@@ -47,6 +47,8 @@ test("shows the roadmap, its milestones, and the marked progress", async () => {
     String(Math.round((1 / total) * 100)),
   );
   expect(screen.getByText(new RegExp(`of ${total} done`))).toBeInTheDocument();
+  // Nothing on this board is carried by hue alone, so the glyphs need a key.
+  expect(screen.getByRole("list", { name: "Status legend" })).toBeInTheDocument();
   await expectNoA11yViolations(container);
 });
 

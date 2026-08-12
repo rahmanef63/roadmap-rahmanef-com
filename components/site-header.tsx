@@ -4,12 +4,18 @@
 // auth action. Client-side because the auth state decides what it renders.
 import Link from "next/link";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { ThemePicker } from "@/components/theme-picker";
 import { SITE_NAME } from "@/lib/site";
 
 export function SiteHeader() {
   const { isAuthenticated, isLoading } = useConvexAuth();
+  // `users.me` is the GRACEFUL check — `null` signed out, `isAdmin: false` for
+  // everyone else, never a throw. This query is mounted on every page including
+  // anonymous ones, so a requireAdmin-backed one here would white-screen the
+  // whole public site into app/error.tsx (AGENTS.md, Convex rules).
+  const me = useQuery(api.users.me);
   const { signOut } = useAuthActions();
 
   return (
@@ -21,6 +27,13 @@ export function SiteHeader() {
         {isAuthenticated ? (
           <Link href="/me" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             My progress
+          </Link>
+        ) : null}
+        {/* A convenience, not a gate: /admin is a public URL whose DATA is
+            gated, so hiding the link costs nothing and claims nothing. */}
+        {me?.isAdmin ? (
+          <Link href="/admin" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Admin
           </Link>
         ) : null}
         <div className="ml-auto flex items-center gap-2">

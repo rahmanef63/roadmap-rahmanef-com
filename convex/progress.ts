@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireUser } from "./_shared/auth";
+import { assertId } from "./_shared/ids";
 import { STATUS } from "./schema";
 
 // Per-user roadmap progress. Every row belongs to exactly one user; reads use
@@ -12,17 +13,14 @@ import { STATUS } from "./schema";
 // without bound.
 export const MAX_MARKS_PER_ROADMAP = 500;
 
-// ponytail: shape check, not an existence check — the roadmap/topic ids live in
-// the frontend content (lib/roadmaps/). An id that matches this but names no
-// real topic is inert: nothing renders it, and the cap above bounds it. Import
-// the id set here if that ever stops being true.
-const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
-function checkIds(roadmap: string, nodeId: string) {
-  if (!ID.test(roadmap) || !ID.test(nodeId)) {
-    throw new ConvexError({ code: "BAD_INPUT", message: "Unknown roadmap topic." });
-  }
-}
+// ponytail: still a shape check (assertId, convex/_shared/ids.ts), not an
+// existence check — even now that the topics live in the `roadmaps` table.
+// Verifying would mean loading the roadmap document on every mark, and seeding
+// content in every progress test, to prevent rows that nothing renders and that
+// MAX_MARKS_PER_ROADMAP already bounds. Ceiling: deleting a topic in /admin
+// leaves that topic's marks behind, invisible and inert. Upgrade path: load the
+// doc in `set` and check the id against its topics, and sweep on delete in
+// convex/admin/topics.ts.
 
 // Every mark the caller owns — for one roadmap (the board) or all of them (the
 // dashboard). Bounded either way.
@@ -51,7 +49,7 @@ export const set = mutation({
   },
   handler: async (ctx, { roadmap, nodeId, status }) => {
     const userId = await requireUser(ctx);
-    checkIds(roadmap, nodeId);
+    assertId(roadmap, nodeId);
 
     const existing = await ctx.db
       .query("progress")
@@ -88,7 +86,7 @@ export const reset = mutation({
   args: { roadmap: v.string() },
   handler: async (ctx, { roadmap }) => {
     const userId = await requireUser(ctx);
-    checkIds(roadmap, "x");
+    assertId(roadmap);
     const marks = await ctx.db
       .query("progress")
       .withIndex("by_user_node", (q) => q.eq("userId", userId).eq("roadmap", roadmap))

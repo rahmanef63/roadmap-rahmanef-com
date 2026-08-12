@@ -61,7 +61,9 @@ drive the flow in the browser. Or ask your AI tool for **`/ship-check`**
 
 - [x] System font stack — zero webfont bytes, zero layout shift — `app/globals.css`
 - [x] Every page is statically prerendered, boards included (`generateStaticParams`
-      over `ROADMAPS`) — check the route table printed by `bun run build`
+      over `api.roadmaps.list` with `dynamic = "force-static"` + `revalidate`; a
+      bare `fetchQuery` sets `cache: "no-store"` and silently turns the route `ƒ`
+      — check the route table printed by `bun run build`)
 - [x] Reactive data over polling — Convex `useQuery` subscribes, no interval refetch
 - [x] Loading states are real skeletons, not spinners on empty layout — `components/skeleton.tsx`
 - [x] Speed Insights (Core Web Vitals, free) — `app/layout.tsx`; enable it in the Vercel project tab
@@ -94,6 +96,10 @@ drive the flow in the browser. Or ask your AI tool for **`/ship-check`**
 - [x] The reset form can't be used to discover who has an account — it answers
       the same way for every address — `app/login/login-client.tsx`
 - [x] Auth signing keys are generated at build time, never printed — `scripts/setup-auth.mjs`
+- [x] The admin surface is env-gated on the **Convex** deployment (`ADMIN_EMAILS`)
+      and fail-closed when unset — every admin function starts with
+      `requireAdmin`, and `tests/admin-gate.test.ts` proves anonymous, non-admin,
+      and *variable-unset* callers are all refused — `convex/_shared/admin.ts`
 - [x] Secrets are server-only; `.env*.local` is gitignored — `.env.example`, `.gitignore`
 - [ ] **Every mutation starts with `requireUser(ctx)`** and re-checks row ownership
 - [ ] **Every query/mutation declares `args` with `v.*` validators**; user strings
@@ -105,6 +111,9 @@ drive the flow in the browser. Or ask your AI tool for **`/ship-check`**
 - [ ] Any new `app/api/*` route authenticates the caller itself — nothing here is
       gated by a proxy or middleware
 - [ ] Third-party webhooks verify their signature before doing work
+- [ ] The admin account was **registered before** `ADMIN_EMAILS` was set. Sign-up
+      doesn't verify email ownership (`Password` with no `verify:`), so an address
+      listed first belongs to whoever signs up with it — `README.md` → Deploy
 
 Known limits of what's ticked above — decide whether each one matters to you:
 
@@ -151,9 +160,11 @@ Known limits of what's ticked above — decide whether each one matters to you:
 - [ ] `components/site-header.tsx` has **no** automated axe pass (it needs the
       Convex auth provider). The board does — `tests/ui/roadmap-board.test.tsx`
       mounts it with mocked `useQuery`/`useMutation`; copy that for the header
-- [ ] The topic panel is deliberately **not modal** — the board stays readable
-      behind it, Escape closes it, and focus moves to Close on open. Focus
-      RESTORE on close is a browser check — `components/roadmap/topic-panel.tsx`
+- [ ] The topic drawer is modal (`role="dialog"` + `aria-modal`), traps Tab
+      inside itself, and restores focus to whatever opened it. The wrap is
+      asserted in `tests/ui/topic-panel.test.tsx`; real focus MOVEMENT is a
+      browser check, because jsdom has no layout engine —
+      `components/roadmap/topic-panel.tsx`
 - [ ] No route-level a11y claim is made: the axe pass covers `components/**`
       only, not the pages in `app/**` that compose them
 
@@ -165,6 +176,14 @@ Known limits of what's ticked above — decide whether each one matters to you:
 - [ ] New table has the index its queries actually use (no scans)
 - [ ] No field is stored twice (derive it instead)
 - [ ] No `createdAt` field — Convex gives you `_creationTime`
+- [x] Content documents are bounded by the caps in `convex/_shared/content.ts`
+      (roadmaps, milestones, topics, links per topic, and every text length); the
+      worst case is ~290 KB against Convex's 1 MiB document limit
+- [ ] Deleting a roadmap, a milestone or a topic leaves that content's `progress`
+      rows behind — inert and already capped per roadmap, because deleting them
+      is an unbounded write across every user. Close it with a paginated
+      scheduled sweep keyed by a new `progress.by_roadmap` index —
+      `convex/admin/roadmaps.ts` (see the `ponytail:` note)
 - [ ] A schema change that could break existing rows has a migration plan
       (widen → backfill → narrow; see `.claude/skills/convex-migration-helper`)
 - [ ] `convex/_generated/` is committed and current (`bun run convex:codegen`).
@@ -181,6 +200,9 @@ Known limits of what's ticked above — decide whether each one matters to you:
 - [ ] **Empty** — first-run copy that says what to do next, not "No data"
 - [ ] **Error** — mutation failures surface via `useToast()` + `errorMessage()`
 - [ ] **Offline / signed out** — private screens show a sign-in path, not a crash
+- [x] The admin gate has four states — loading / signed-out / not-an-admin /
+      admin — and the not-an-admin state mounts **no** admin query, so a refused
+      visitor never sits behind a pending subscription — `app/admin/admin-gate.tsx`
 - [x] Global error boundary + 404 page — `app/error.tsx`, `app/not-found.tsx`
 - [x] Server errors are logged with their `digest`, so the reference code shown to
       the user is searchable in the runtime logs — `instrumentation.ts`
@@ -243,9 +265,9 @@ under them); `tests/rate-limit.test.ts` stubs `Date.now` for the same reason.
 
 - [x] One rules file, everything else points at it — `AGENTS.md` (+ `CLAUDE.md`, `.cursor/rules/`)
 - [x] Golden-path recipes as skills — `.claude/skills/`
-- [ ] No file over ~200 lines or doing three unrelated things. One known
-      exception ships: `app/login/login-client.tsx` is 215 — close it by pulling
-      its `Field` component into `components/`
+- [ ] No file over ~200 lines or doing three unrelated things. The template's one
+      known exception is closed: `app/login/login-client.tsx`'s private `Field`
+      now lives in `components/ui/field.tsx`, where the admin forms reuse it
 - [ ] No abstraction with a single caller; no config for a value that never changes
 - [ ] Deviations from `AGENTS.md` carry a `// TODO(rr): <why + compliant version>`
 - [ ] Deliberate shortcuts carry a `// ponytail: <ceiling + upgrade path>` so the

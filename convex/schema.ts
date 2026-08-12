@@ -11,12 +11,81 @@ export const STATUS = v.union(
   v.literal("skipped"),
 );
 
+// Resource kinds, copied verbatim from roadmap.sh's official vocabulary so an
+// imported link never needs a translation table. OPTIONAL on purpose: the
+// seeded links carry no type, and guessing one for every MDN page would be
+// storing an opinion we don't have. No type => no badge.
+export const LINK_TYPE = v.union(
+  v.literal("official"),
+  v.literal("opensource"),
+  v.literal("article"),
+  v.literal("course"),
+  v.literal("video"),
+  v.literal("podcast"),
+  v.literal("book"),
+  v.literal("feed"),
+  v.literal("roadmap"),
+);
+
+const link = v.object({
+  type: v.optional(LINK_TYPE),
+  label: v.string(),
+  url: v.string(),
+});
+
+// `id` is the load-bearing key: progress rows point at it by string, so it is
+// generated once from the title and never changes again. The title is free to
+// change (that's the lesson from roadmap.sh's `slug@nodeId` filenames).
+const topic = v.object({
+  id: v.string(),
+  title: v.string(),
+  desc: v.string(),
+  links: v.optional(v.array(link)),
+});
+
+const milestone = v.object({
+  id: v.string(),
+  title: v.string(),
+  topics: v.array(topic),
+});
+
 export default defineSchema({
   ...authTables,
-  // One row per (user, roadmap, topic). The roadmap CONTENT is not here — it's
-  // static and lives in `lib/roadmaps/` (git is its source of truth, same as
-  // roadmap.sh). This table stores only per-user state, keyed by the string ids
-  // from that content.
+
+  // One document per roadmap, milestones and topics nested inside it. Measured:
+  // the biggest roadmap here is 6 KB, and the caps in convex/_shared/content.ts
+  // bound the worst case at ~290 KB — under a third of Convex's 1 MiB document
+  // limit. One indexed read renders a whole board; reordering is an array
+  // splice instead of an `order` rewrite across N rows.
+  //
+  // `slug` is permanent: progress rows key on it by string (see below), and
+  // renaming it would void every learner's marks. No mutation accepts a slug
+  // argument for update.
+  roadmaps: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    tagline: v.string(),
+    description: v.string(),
+    group: v.optional(v.string()), // index-page section heading; unset = "Roadmaps"
+    order: v.number(),
+    published: v.boolean(),
+    milestones: v.array(milestone),
+  })
+    // by_slug: the board read and every admin write (uniqueness is enforced on
+    // create — Convex indexes are not unique constraints, so `.unique()` here
+    // throwing is the alarm, not the guard).
+    .index("by_slug", ["slug"])
+    // by_published_order: the public index page, in curated order.
+    .index("by_published_order", ["published", "order"])
+    // by_order: the admin list, which must also see drafts.
+    .index("by_order", ["order"]),
+
+  // One row per (user, roadmap, topic). Content now lives in `roadmaps` above,
+  // but these two columns stay STRINGS — the roadmap slug and the topic id —
+  // not v.id("roadmaps"). That is what makes the content move a zero-row
+  // migration: every mark written before the move still points at the same
+  // slug and the same topic id afterwards, so nothing was read, rewritten or
+  // deleted to get here.
   //
   // One index, three prefixes: (userId) for the whole dashboard, (userId,
   // roadmap) for one board, (userId, roadmap, nodeId) for the upsert lookup.
@@ -26,6 +95,7 @@ export default defineSchema({
     nodeId: v.string(),
     status: STATUS,
   }).index("by_user_node", ["userId", "roadmap", "nodeId"]),
+
   // Fixed-window counters for convex/_shared/rateLimit.ts — one row per key
   // (`credentials:<email>`, …), reset in place when the window rolls over. In
   // the DB so the budget is global, not per serverless instance.

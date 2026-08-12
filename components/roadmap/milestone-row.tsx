@@ -5,8 +5,8 @@
 // shape. Sides alternate by index so the diagram zig-zags instead of listing.
 // Below `sm` there is no room for two sides, so everything stacks left.
 import { cn } from "@/lib/cn";
-import { STATUS_META, type Status } from "@/lib/status";
-import type { Milestone, Topic } from "@/lib/roadmaps";
+import { STATUS_META, toggleMark, type Mark, type Status } from "@/lib/status";
+import type { Milestone, Topic } from "@/lib/content";
 
 export function MilestoneRow({
   milestone,
@@ -14,12 +14,14 @@ export function MilestoneRow({
   marks,
   onOpen,
   onCycle,
+  onMark,
 }: {
   milestone: Milestone;
   index: number;
   marks: Record<string, Status>;
   onOpen: (topic: Topic) => void;
   onCycle: (topic: Topic) => void;
+  onMark: (topic: Topic, status: Mark) => void;
 }) {
   const right = index % 2 === 0;
 
@@ -65,6 +67,7 @@ export function MilestoneRow({
               mirrored={!right}
               onOpen={() => onOpen(topic)}
               onCycle={() => onCycle(topic)}
+              onMark={(status) => onMark(topic, status)}
             />
           </li>
         ))}
@@ -79,16 +82,26 @@ function TopicNode({
   mirrored,
   onOpen,
   onCycle,
+  onMark,
 }: {
   topic: Topic;
   status?: Status;
   mirrored: boolean;
   onOpen: () => void;
   onCycle: () => void;
+  onMark: (status: Mark) => void;
 }) {
   const meta = status ? STATUS_META[status] : null;
   return (
     <div
+      // roadmap.sh's gestures for people who already know the board: right-click
+      // marks done, Shift+click learning, Alt+click skipped. Every one of them
+      // is also reachable from the marker button and the drawer's shortcuts —
+      // they are an accelerator, never the only way to do something.
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMark(toggleMark(status, "done"));
+      }}
       className={cn(
         "card flex items-center gap-3 px-3 py-2.5 transition-colors",
         mirrored && "sm:flex-row-reverse",
@@ -109,7 +122,11 @@ function TopicNode({
       </button>
       <button
         type="button"
-        onClick={onOpen}
+        onClick={(e) => {
+          if (e.shiftKey) onMark(toggleMark(status, "learning"));
+          else if (e.altKey) onMark(toggleMark(status, "skipped"));
+          else onOpen();
+        }}
         className={cn("flex-1 text-sm", mirrored ? "text-left sm:text-right" : "text-left")}
       >
         {topic.title}

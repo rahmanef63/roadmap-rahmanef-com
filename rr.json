@@ -16,7 +16,7 @@
   "layout": {
     "kind": "app-router",
     "publicRoute": "app",
-    "adminRoute": "app/os"
+    "adminRoute": "app/admin"
   },
   "template": {
     "slug": "convex-starter",

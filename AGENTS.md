@@ -87,7 +87,10 @@ command for this repo.
 | Data shape | `convex/schema.ts` | frontend types — derive from `Doc<"table">` |
 | Data types | `convex/_generated/dataModel` (`Doc`, `Id`) | hand-written interfaces |
 | Backend logic | `convex/*.ts` (queries/mutations) | the frontend (don't reimplement) |
+| Roadmap content | `convex/schema.ts` → `roadmaps` + `convex/admin/*` | `lib/` TS files, hardcoded topic lists |
+| Content types | `lib/content.ts` (derived from `Doc<"roadmaps">`) | hand-written `Roadmap`/`Topic` interfaces |
 | Auth check | `convex/_shared/auth.ts` (`requireUser`) | inline `getAuthUserId` copies |
+| Admin check | `convex/_shared/admin.ts` (`isAdmin` / `requireAdmin`) | inline `ADMIN_EMAILS` parsing |
 | Rate limiting | `convex/_shared/rateLimit.ts` (`rateLimit(ctx, key, {max, windowMs})`) | a `Map` in a route handler — it only limits one instance |
 | Sending email | `convex/_shared/email.ts` (`sendEmail`) | a second mail client or SDK |
 | Server error logs | `instrumentation.ts` (`onRequestError`) | `console.error` scattered in routes |
@@ -135,6 +138,11 @@ No abstraction with one caller. No config for a value that never changes. No
 - **[P0] Auth on every mutation.** Start handlers with `const userId = await
   requireUser(ctx)` (from `convex/_shared/auth.ts`). For row edits, load the row
   and throw if `row.userId !== userId`. See `convex/progress.ts` for the pattern.
+- **[P0] `isAdmin()` returns a boolean for anything a public page subscribes to;
+  `requireAdmin()` throws, and only inside admin-only functions.** A throwing
+  check in a globally-mounted query white-screens every anonymous visitor —
+  `convex/users.ts` → `me` is mounted by `components/site-header.tsx` on every
+  page, which is why it reports `isAdmin: false` instead of refusing.
 - **[P0] Validate args.** Every query/mutation declares `args` with `v.*`
   validators. Trim/bound user strings before insert (see `notes.add`).
 - **[P1] Index, don't scan.** Add an index in `schema.ts` and use `.withIndex(...)`.
@@ -216,9 +224,10 @@ typechecks. See `README.md` → Local dev.
 `convex/progress.ts` is the worked example: validated args, an indexed and
 bounded read, an upsert that deletes rather than storing a fourth state, and
 `tests/progress.test.ts` proving a stranger is refused and two users are
-isolated. The UI pattern — static content from `lib/`, per-user state from
-Convex, and a query that is `"skip"`ped while signed out — is
-`components/roadmap/roadmap-board.tsx` + `app/me/me-client.tsx`.
+isolated. `components/roadmap/roadmap-board.tsx` is the reference for
+content-as-a-server-fetched-prop plus per-user state from a `"skip"`-ped Convex
+query; `convex/admin/topics.ts` + `tests/admin-gate.test.ts` are the reference
+for an admin-gated write path.
 
 ## When NOT to be lazy
 

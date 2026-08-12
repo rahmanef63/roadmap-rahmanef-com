@@ -1,0 +1,128 @@
+// What the content mutations DO. The invariant that runs through the whole file
+// and matters more than the CRUD itself: a slug and a topic id are minted once
+// and can never be changed, because progress rows key on both by string. What
+// the mutations refuse — every cap and every text rule — is roadmap-limits.
+import { afterEach, expect, test } from "vitest";
+import { api } from "../convex/_generated/api";
+import { asAdmin, errorCode, setup, type Caller, type Deployment } from "./harness";
+
+// Every function under test lives here; the shorthand keeps the calls on one line.
+const A = api.admin;
+
+afterEach(() => {
+  delete process.env.ADMIN_EMAILS;
+});
+
+/** A deployment with one admin signed in. `t` is the anonymous public caller. */
+async function start(): Promise<{ t: Deployment; a: Caller }> {
+  const t = setup();
+  return { t, a: await asAdmin(t) };
+}
+
+test("create slugifies, de-duplicates, and starts as an empty draft", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend Developer" });
+  expect(slug).toBe("frontend-developer");
+  expect(await a.query(A.roadmaps.get, { slug })).toMatchObject({
+    title: "Frontend Developer",
+    published: false,
+    milestones: [],
+  });
+
+  // Convex indexes are not unique constraints — `uniqueId` is what stops two
+  // boards colliding, and a collision would void one of their progress rows.
+  const twin = await a.mutation(A.roadmaps.create, { title: "Frontend Developer" });
+  expect(twin).toBe("frontend-developer-2");
+});
+
+test("a full metadata edit leaves the slug untouched", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  // There is no `slug` argument on `update` at all — that omission IS the rule.
+  await a.mutation(A.roadmaps.update, {
+    slug,
+    title: "Backend",
+    tagline: "  Servers, data, and the wires between them.  ",
+    description: "The path into backend work.",
+    group: "Career",
+  });
+  expect(await a.query(A.roadmaps.get, { slug })).toMatchObject({
+    slug: "frontend",
+    title: "Backend",
+    tagline: "Servers, data, and the wires between them.", // stored trimmed
+    group: "Career",
+  });
+
+  // "" is how the UI says "no group", and an absent field is how the index page reads it.
+  await a.mutation(A.roadmaps.update, { slug, group: "" });
+  expect((await a.query(A.roadmaps.get, { slug }))?.group).toBeUndefined();
+});
+
+test("publishing flips what the public path can see, both ways", async () => {
+  const { t, a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  expect(await t.query(api.roadmaps.getBySlug, { slug })).toBeNull();
+
+  await a.mutation(A.roadmaps.setPublished, { slug, published: true });
+  expect(await t.query(api.roadmaps.getBySlug, { slug })).not.toBeNull();
+  expect(await t.query(api.roadmaps.list, {})).toHaveLength(1);
+
+  await a.mutation(A.roadmaps.setPublished, { slug, published: false });
+  expect(await t.query(api.roadmaps.list, {})).toEqual([]);
+});
+
+test("milestones and topics add, rename, move and remove", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
+  const html = await a.mutation(A.milestones.add, { slug, title: "HTML" });
+  expect(web).toBe("how-the-web-works");
+
+  const http = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "HTTP" });
+  const dns = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "DNS" });
+  await a.mutation(A.topics.move, { slug, topicId: dns, direction: "up" });
+  await a.mutation(A.topics.update, { slug, topicId: http, title: "HTTP & HTTPS" });
+  await a.mutation(A.milestones.update, { slug, milestoneId: html, title: "HTML & CSS" });
+  await a.mutation(A.milestones.move, { slug, milestoneId: html, direction: "up" });
+
+  const doc = await a.query(A.roadmaps.get, { slug });
+  expect(doc?.milestones.map((m) => m.title)).toEqual(["HTML & CSS", "How the web works"]);
+  expect(doc?.milestones[1].topics.map((x) => [x.id, x.title])).toEqual([
+    ["dns", "DNS"],
+    ["http", "HTTP & HTTPS"], // renamed; the id it was created with never moved
+  ]);
+
+  // A move off either end is a no-op, not an error (D8: two buttons, clamped).
+  await a.mutation(A.milestones.move, { slug, milestoneId: html, direction: "up" });
+  await a.mutation(A.topics.move, { slug, topicId: dns, direction: "up" });
+  await a.mutation(A.topics.remove, { slug, topicId: dns });
+  await a.mutation(A.milestones.remove, { slug, milestoneId: html });
+  const after = await a.query(A.roadmaps.get, { slug });
+  expect(after?.milestones.map((m) => m.id)).toEqual([web]);
+  expect(after?.milestones[0].topics.map((x) => x.id)).toEqual([http]);
+});
+
+test("reparent moves a topic between milestones with its id intact", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
+  const html = await a.mutation(A.milestones.add, { slug, title: "HTML" });
+  const http = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "HTTP" });
+
+  await a.mutation(A.topics.reparent, { slug, topicId: http, toMilestoneId: html });
+  const doc = await a.query(A.roadmaps.get, { slug });
+  expect(doc?.milestones[0].topics).toEqual([]);
+  // Same id => every learner who marked it keeps that mark. This is why
+  // "delete and re-add" is never the answer.
+  expect(doc?.milestones[1].topics[0].id).toBe(http);
+});
+
+test("removing a roadmap needs its exact title", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend Developer" });
+  const wrong = a.mutation(A.roadmaps.remove, { slug, confirmTitle: "frontend developer" });
+  expect(await errorCode(wrong)).toBe("BAD_INPUT");
+
+  await a.mutation(A.roadmaps.remove, { slug, confirmTitle: " Frontend Developer " });
+  expect(await a.query(A.roadmaps.get, { slug })).toBeNull();
+});

@@ -6,6 +6,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
 import { ConvexError } from "convex/values";
 import { errorMessage } from "@/lib/errors";
+import { Field } from "@/components/ui/field";
 
 // One form, three modes; "verify" is reset's second step (code + new password).
 type Mode = "signIn" | "signUp" | "reset";
@@ -47,26 +48,6 @@ const COPY: Record<State, Copy> = {
     fallback: "That code is wrong or expired. Request a new one." },
 };
 
-type FieldProps = { id: string; label: string; invalid: boolean } &
-  React.InputHTMLAttributes<HTMLInputElement>;
-
-// One labelled input. Every field here goes through it, so the label, the error
-// wiring, and the shared `.field` look can't drift between them.
-function Field({ id, label, invalid, ...props }: FieldProps) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-muted-foreground">{label}</label>
-      <input
-        id={id}
-        className="field"
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? ERROR_ID : undefined}
-        {...props}
-      />
-    </div>
-  );
-}
-
 export function LoginClient() {
   const { signIn } = useAuthActions();
   const { isAuthenticated } = useConvexAuth();
@@ -88,6 +69,9 @@ export function LoginClient() {
   const state: State = sent ? "verify" : mode;
   const copy = COPY[state];
   const invalid = error !== null;
+  // Every field here points at the same one error message, so the wiring travels
+  // as one spread instead of two props repeated four times.
+  const errorProps = { invalid, "aria-describedby": invalid ? ERROR_ID : undefined };
 
   function switchTo(next: Mode) {
     setMode(next);
@@ -147,7 +131,7 @@ export function LoginClient() {
           <Field
             id="auth-email"
             label="Email"
-            invalid={invalid}
+            {...errorProps}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -159,7 +143,7 @@ export function LoginClient() {
             <Field
               id="auth-password"
               label="Password"
-              invalid={invalid}
+              {...errorProps}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -173,7 +157,7 @@ export function LoginClient() {
               <Field
                 id="auth-code"
                 label="Reset code"
-                invalid={invalid}
+                {...errorProps}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 required
@@ -182,7 +166,7 @@ export function LoginClient() {
               <Field
                 id="auth-new-password"
                 label="New password"
-                invalid={invalid}
+                {...errorProps}
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}

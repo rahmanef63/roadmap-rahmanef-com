@@ -1,12 +1,17 @@
 // Progress is the only user-owned table here, so this suite pins the three
 // things that must hold for it: a stranger can't read or write it, two users
 // never see each other's marks, and a mark is one row per topic — not a log.
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
-import { setup, signUp } from "./harness";
+import { asAdmin, seedRoadmap, setup, signUp } from "./harness";
 
 const R = "frontend";
+
+// The last case signs an admin in; the variable is process-wide (see harness).
+afterEach(() => {
+  delete process.env.ADMIN_EMAILS;
+});
 
 test("an unauthenticated caller can neither read nor write", async () => {
   const t = setup();
@@ -67,4 +72,36 @@ test("ids that don't match the content's shape are refused", async () => {
     .then(() => null, (e: unknown) => e);
   expect(err).toBeInstanceOf(ConvexError);
   expect((err as ConvexError<{ code: string }>).data.code).toBe("BAD_INPUT");
+});
+
+// The executable form of the promise in the content move: marks point at the
+// topic's ID, not its title, so editing content never orphans one. If this ever
+// goes red, someone has added a way to change an id — that is a P0
+// conversation, not a test to update.
+test("a rename does not orphan a mark", async () => {
+  const t = setup();
+  await seedRoadmap(t, {
+    slug: R,
+    title: "Frontend Developer",
+    milestones: [
+      {
+        id: "how-the-web-works",
+        title: "How the web works",
+        topics: [{ id: "http", title: "HTTP & HTTPS", desc: "Requests and responses." }],
+      },
+    ],
+  });
+  const alice = await signUp(t, "alice@example.com");
+  await alice.mutation(api.progress.set, { roadmap: R, nodeId: "http", status: "done" });
+
+  const admin = await asAdmin(t);
+  await admin.mutation(api.admin.topics.update, {
+    slug: R,
+    topicId: "http",
+    title: "HTTP, HTTPS & TLS",
+  });
+
+  const marks = await alice.query(api.progress.list, { roadmap: R });
+  expect(marks).toHaveLength(1);
+  expect(marks[0]).toMatchObject({ nodeId: "http", status: "done" });
 });
