@@ -35,6 +35,7 @@ export const frontend: RoadmapDoc = {
           id: "http",
           title: "HTTP & HTTPS",
           desc: "Requests, responses, status codes, and why TLS is not optional.",
+          tag: "required",
           links: [
             {
               type: "official",

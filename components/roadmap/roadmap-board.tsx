@@ -14,6 +14,7 @@ import { nextMark, type Mark, type Status } from "@/lib/status";
 import { topicsOf, type RoadmapDoc } from "@/lib/content";
 import { BoardHeader } from "./board-header";
 import { MilestoneRow } from "./milestone-row";
+import { TrunkBend } from "./trunk";
 import { TopicPanel } from "./topic-panel";
 
 export function RoadmapBoard({ roadmap }: { roadmap: RoadmapDoc }) {
@@ -65,25 +66,23 @@ export function RoadmapBoard({ roadmap }: { roadmap: RoadmapDoc }) {
         onReset={reset}
       />
 
-      {/* The flow diagram, drawn on its own paper: the trunk is one SOLID blue
-          line down the middle that the milestone stickers sit on, and each row
-          fans its topics off to one side with dotted branches. The canvas is a
-          token, so the paper follows the theme while the stickers do not. */}
-      <ol className="relative mt-10 space-y-12 rounded-xl bg-canvas px-4 py-10 sm:px-8">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-10 left-1/2 hidden w-1 -translate-x-1/2 bg-edge sm:block"
-        />
+      {/* The flow diagram on its own paper. There is no straight centre line:
+          the trunk BENDS between milestones (trunk.tsx), which is what turns a
+          list into a route. The canvas is a token, so the paper follows the
+          theme while the stickers do not. */}
+      <ol className="relative mt-10 rounded-xl bg-canvas px-4 py-10 sm:px-8">
         {roadmap.milestones.map((m, i) => (
-          <MilestoneRow
-            key={m.id}
-            milestone={m}
-            index={i}
-            marks={marks}
-            onOpen={(t) => setOpenId(t.id)}
-            onCycle={(t) => mark(t.id, nextMark(marks[t.id] ?? "none"))}
-            onMark={(t, status) => mark(t.id, status)}
-          />
+          <li key={m.id}>
+            <MilestoneRow
+              milestone={m}
+              index={i}
+              marks={marks}
+              onOpen={(t) => setOpenId(t.id)}
+              onCycle={(t) => mark(t.id, nextMark(marks[t.id] ?? "none"))}
+              onMark={(t, status) => mark(t.id, status)}
+            />
+            {i < roadmap.milestones.length - 1 ? <TrunkBend toRight={i % 2 === 0} /> : null}
+          </li>
         ))}
       </ol>
 

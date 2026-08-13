@@ -14,6 +14,36 @@ export type Milestone = RoadmapDoc["milestones"][number];
 export type Topic = Milestone["topics"][number];
 export type Link = NonNullable<Topic["links"]>[number];
 export type LinkType = NonNullable<Link["type"]>;
+export type Tag = NonNullable<Topic["tag"]>;
+
+// How much of a claim a topic makes, in the order the board's legend lists it.
+// Exhaustive by construction, same trick as ALL below: add a literal to TAG in
+// convex/schema.ts and this stops typechecking until it is described here.
+export const TAG_META: Record<Tag, { label: string; hint: string; chip: string }> = {
+  required: {
+    label: "Required",
+    hint: "Skipping this one will bite you later.",
+    chip: "bg-node-ink text-node border-node-ink",
+  },
+  recommended: {
+    label: "Recommended",
+    hint: "The path most people take.",
+    chip: "bg-badge-learning text-white border-node-ink",
+  },
+  alternative: {
+    label: "Alternative",
+    hint: "A fine substitute for its neighbour — pick one.",
+    chip: "bg-badge-done text-white border-node-ink",
+  },
+  optional: {
+    label: "Optional",
+    hint: "Nice to have; nothing downstream depends on it.",
+    chip: "bg-badge-empty text-node-ink border-node-ink",
+  },
+};
+
+/** Legend + admin picker order. */
+export const TAGS = Object.keys(TAG_META) as Tag[];
 
 // What the index page, /me and the admin list render a row from. Derived from
 // the query rather than re-typed, so `summarize()` in convex/_shared/content.ts

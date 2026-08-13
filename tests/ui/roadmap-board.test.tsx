@@ -3,7 +3,7 @@
 // marked topic, the percentage) and that opening a topic is reachable — the
 // backend rules are pinned in tests/progress.test.ts.
 import { expect, test, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/toast";
 import { RoadmapBoard } from "@/components/roadmap/roadmap-board";
@@ -75,4 +75,48 @@ test("opening a topic shows its resources and mark options", async () => {
     status: "skipped",
   });
   await expectNoA11yViolations(container);
+});
+
+// The hover bar is the board's main affordance now — four marks and a Close on
+// the node you are already pointing at — so it gets the same treatment as the
+// drawer: it must be REACHABLE (not just visible), it must say which topic it
+// acts on, and it must not exist until asked for.
+test("the quick-actions bar opens on hover and writes the status it names", async () => {
+  const { container } = renderBoard();
+  expect(screen.queryByRole("group", { name: /Actions for HTTP & HTTPS/ })).toBeNull();
+
+  await userEvent.hover(screen.getByRole("button", { name: "HTTP & HTTPS" }));
+  const bar = screen.getByRole("group", { name: "Actions for HTTP & HTTPS" });
+  expect(bar).toBeInTheDocument();
+
+  // `done` is already this topic's status in the mock, so the bar shows it as
+  // pressed and clicking it toggles back off — the same rule as the drawer.
+  const done = screen.getByRole("button", { name: "Done · HTTP & HTTPS" });
+  expect(done).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(done);
+  expect(setMark).toHaveBeenCalledWith({ roadmap: "frontend", nodeId: "http", status: "none" });
+
+  await userEvent.click(screen.getByRole("button", { name: "Learning · HTTP & HTTPS" }));
+  expect(setMark).toHaveBeenLastCalledWith({
+    roadmap: "frontend",
+    nodeId: "http",
+    status: "learning",
+  });
+
+  await expectNoA11yViolations(container);
+  await userEvent.click(screen.getByRole("button", { name: "Close actions · HTTP & HTTPS" }));
+  expect(screen.queryByRole("group", { name: /Actions for HTTP & HTTPS/ })).toBeNull();
+});
+
+// A mark is what the learner decided; a tag is what the roadmap claims. Both
+// are on the board, so both need a key.
+test("a tagged topic shows its chip, and the legend explains every tag", () => {
+  renderBoard();
+  const legend = screen.getByRole("list", { name: "Tag legend" });
+  for (const label of ["Required", "Recommended", "Alternative", "Optional"]) {
+    expect(within(legend).getByText(label)).toBeInTheDocument();
+  }
+  // The fixture tags `http` as required; nothing else is tagged, so the chip
+  // outside the legend is unique.
+  expect(screen.getAllByText("Required")).toHaveLength(2);
 });

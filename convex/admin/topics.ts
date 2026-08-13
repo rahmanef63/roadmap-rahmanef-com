@@ -8,7 +8,7 @@
 // and re-add, which would throw the marks away.
 import { ConvexError, v } from "convex/values";
 import { mutation } from "../_generated/server";
-import { LINK_TYPE } from "../schema";
+import { LINK_TYPE, TAG } from "../schema";
 import { requireAdmin } from "../_shared/admin";
 import {
   MAX_LINKS_PER_TOPIC,
@@ -74,8 +74,11 @@ export const update = mutation({
     topicId: v.string(),
     title: v.optional(v.string()),
     desc: v.optional(v.string()),
+    // "none" is how the UI CLEARS a tag — `undefined` already means "don't
+    // touch this field", so it can't do double duty.
+    tag: v.optional(v.union(TAG, v.literal("none"))),
   },
-  handler: async (ctx, { slug, topicId, title, desc }) => {
+  handler: async (ctx, { slug, topicId, title, desc, tag }) => {
     await requireAdmin(ctx);
     const doc = await loadRoadmap(ctx, slug);
     const { m, t } = findTopic(doc, topicId);
@@ -84,6 +87,7 @@ export const update = mutation({
       ...topics[t],
       ...(title !== undefined && { title: text(title, TEXT.title, "Title") }),
       ...(desc !== undefined && { desc: optionalText(desc, TEXT.desc, "Description") }),
+      ...(tag !== undefined && { tag: tag === "none" ? undefined : tag }),
     };
     await ctx.db.patch(doc._id, { milestones: replaceTopics(doc, m, topics) });
   },

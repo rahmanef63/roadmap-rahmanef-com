@@ -27,6 +27,17 @@ export const LINK_TYPE = v.union(
   v.literal("roadmap"),
 );
 
+// How much of a claim a topic makes on the learner. roadmap.sh carries the same
+// idea in its legend (personal recommendation / alternative option / order not
+// strict); we name it on the topic itself so the board can show it and an admin
+// can set it. OPTIONAL: an untagged topic simply makes no claim.
+export const TAG = v.union(
+  v.literal("required"),
+  v.literal("recommended"),
+  v.literal("alternative"),
+  v.literal("optional"),
+);
+
 const link = v.object({
   type: v.optional(LINK_TYPE),
   label: v.string(),
@@ -40,6 +51,7 @@ const topic = v.object({
   id: v.string(),
   title: v.string(),
   desc: v.string(),
+  tag: v.optional(TAG),
   links: v.optional(v.array(link)),
 });
 

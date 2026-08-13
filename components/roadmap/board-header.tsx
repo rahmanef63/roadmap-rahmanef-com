@@ -9,6 +9,7 @@ import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
 import { STATUS_META, STATUS_ORDER, progressPercent, type Status } from "@/lib/status";
+import { TAGS, TAG_META } from "@/lib/content";
 import { ProgressBar } from "./progress-bar";
 
 export function BoardHeader({
@@ -85,6 +86,25 @@ export function BoardHeader({
               {STATUS_META[s].glyph}
             </span>
             {STATUS_META[s].label}
+          </li>
+        ))}
+      </ul>
+
+      {/* The other half of the key: a mark is what YOU decided, a tag is what
+          the roadmap claims. Two lists, because they answer different
+          questions — and the tag chips are the same ones the board draws. */}
+      <ul aria-label="Tag legend" className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+        {TAGS.map((t) => (
+          <li key={t} className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span
+              className={cn(
+                "shrink-0 rounded-sm border px-1.5 py-px text-[9px] font-bold uppercase tracking-wider",
+                TAG_META[t].chip,
+              )}
+            >
+              {TAG_META[t].label}
+            </span>
+            {TAG_META[t].hint}
           </li>
         ))}
       </ul>

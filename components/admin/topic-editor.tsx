@@ -11,7 +11,8 @@ import { useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Field } from "@/components/ui/field";
-import type { Link, Milestone, Topic } from "@/lib/content";
+import { TAGS, TAG_META, type Link, type Milestone, type Topic } from "@/lib/content";
+import { TopicActions } from "./topic-actions";
 import { LinkRows } from "./link-rows";
 import { useSave } from "./use-save";
 
@@ -37,9 +38,13 @@ export function TopicEditor({
   const remove = useMutation(api.admin.topics.remove);
   const { busy, run } = useSave();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({ title: topic.title, desc: topic.desc });
+  const [draft, setDraft] = useState({
+    title: topic.title,
+    desc: topic.desc,
+    // "none" is the wire value for "no tag" — `undefined` means "leave it alone".
+    tag: topic.tag ?? ("none" as const),
+  });
   const [links, setDraftLinks] = useState<Link[]>(topic.links ?? []);
-  const [confirming, setConfirming] = useState(false);
   const name = topic.title;
 
   // Two mutations, one button: the text and the links are separate deltas on the
@@ -86,6 +91,30 @@ export function TopicEditor({
               onChange={(e) => setDraft((d) => ({ ...d, desc: e.target.value }))}
             />
           </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`topic-${topic.id}-tag`}
+              className="block text-xs font-medium text-muted-foreground"
+            >
+              Tag
+            </label>
+            <select
+              id={`topic-${topic.id}-tag`}
+              className="field"
+              value={draft.tag}
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, tag: e.target.value as typeof d.tag }))
+              }
+            >
+              <option value="none">No tag</option>
+              {TAGS.map((t) => (
+                <option key={t} value={t}>
+                  {TAG_META[t].label} — {TAG_META[t].hint}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <Field
             id={`topic-${topic.id}-id`}
             label="Topic id"
@@ -102,54 +131,17 @@ export function TopicEditor({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-disabled={busy}
-              className="btn-primary px-3 py-1.5 text-xs aria-disabled:opacity-50"
-              onClick={save}
-            >
-              {busy ? "Saving…" : `Save "${name}"`}
-            </button>
-            <button
-              type="button"
-              aria-disabled={busy || position === 0}
-              className="btn-ghost px-3 py-1.5 text-xs aria-disabled:opacity-50"
-              onClick={() => void run(() => move({ slug, topicId: topic.id, direction: "up" }), "Moved.")}
-            >
-              {`Move "${name}" up`}
-            </button>
-            <button
-              type="button"
-              aria-disabled={busy || position === count - 1}
-              className="btn-ghost px-3 py-1.5 text-xs aria-disabled:opacity-50"
-              onClick={() => void run(() => move({ slug, topicId: topic.id, direction: "down" }), "Moved.")}
-            >
-              {`Move "${name}" down`}
-            </button>
-            {confirming ? (
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                {`Delete "${name}"?`}
-                <button
-                  type="button"
-                  aria-disabled={busy}
-                  className="btn-ghost px-3 py-1.5 text-xs text-destructive aria-disabled:opacity-50"
-                  onClick={() => void run(() => remove({ slug, topicId: topic.id }), "Topic deleted.")}
-                >
-                  Yes
-                </button>
-                <button type="button" className="btn-ghost px-3 py-1.5 text-xs"
-                  onClick={() => setConfirming(false)}>
-                  No
-                </button>
-              </span>
-            ) : (
-              <button type="button" className="btn-ghost px-3 py-1.5 text-xs text-destructive"
-                onClick={() => setConfirming(true)}>
-                {`Delete "${name}"`}
-              </button>
-            )}
-          </div>
+          <TopicActions
+            name={name}
+            busy={busy}
+            canMoveUp={position > 0}
+            canMoveDown={position < count - 1}
+            onSave={save}
+            onMove={(direction) =>
+              void run(() => move({ slug, topicId: topic.id, direction }), "Moved.")
+            }
+            onDelete={() => void run(() => remove({ slug, topicId: topic.id }), "Topic deleted.")}
+          />
 
           <div className="space-y-1.5">
             <label htmlFor={`topic-${topic.id}-parent`} className="block text-xs font-medium text-muted-foreground">

@@ -126,3 +126,29 @@ test("removing a roadmap needs its exact title", async () => {
   await a.mutation(A.roadmaps.remove, { slug, confirmTitle: " Frontend Developer " });
   expect(await a.query(A.roadmaps.get, { slug })).toBeNull();
 });
+
+// A tag is the roadmap's claim about a topic ("you need this", "this is one of
+// several"), and it is the only field on a topic besides title/desc an admin
+// can change — so it needs the same "undefined leaves it alone, 'none' clears
+// it" discipline the UI depends on.
+test("a topic's tag is set, left alone, and cleared", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
+  const http = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "HTTP" });
+  const topic = async () => (await a.query(A.roadmaps.get, { slug }))?.milestones[0].topics[0];
+
+  expect((await topic())?.tag).toBeUndefined();
+
+  await a.mutation(A.topics.update, { slug, topicId: http, tag: "required" });
+  expect((await topic())?.tag).toBe("required");
+
+  // An edit that doesn't mention the tag must not drop it.
+  await a.mutation(A.topics.update, { slug, topicId: http, title: "HTTP & HTTPS" });
+  const renamed = await topic();
+  expect(renamed?.title).toBe("HTTP & HTTPS");
+  expect(renamed?.tag).toBe("required");
+
+  await a.mutation(A.topics.update, { slug, topicId: http, tag: "none" });
+  expect((await topic())?.tag).toBeUndefined();
+});
