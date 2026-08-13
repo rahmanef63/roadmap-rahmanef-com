@@ -65,12 +65,14 @@ export function RoadmapBoard({ roadmap }: { roadmap: RoadmapDoc }) {
         onReset={reset}
       />
 
-      {/* The flow diagram. The spine is one dashed line down the middle that the
-          milestone chips sit on; each row branches its topics off to one side. */}
-      <ol className="relative mt-12 space-y-10">
+      {/* The flow diagram, drawn on its own paper: the trunk is one SOLID blue
+          line down the middle that the milestone stickers sit on, and each row
+          fans its topics off to one side with dotted branches. The canvas is a
+          token, so the paper follows the theme while the stickers do not. */}
+      <ol className="relative mt-10 space-y-12 rounded-xl bg-canvas px-4 py-10 sm:px-8">
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px border-l border-dashed border-border sm:block"
+          className="pointer-events-none absolute inset-y-10 left-1/2 hidden w-1 -translate-x-1/2 bg-edge sm:block"
         />
         {roadmap.milestones.map((m, i) => (
           <MilestoneRow

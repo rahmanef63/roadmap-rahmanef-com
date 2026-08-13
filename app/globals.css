@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
-/* Dark by DEFAULT (theme is user-switchable via next-themes, not OS-dependent).
+/* LIGHT by default (theme is user-switchable via next-themes, not OS-dependent)
+   — the board is a printed-diagram metaphor and reads as paper.
    One neutral system + a single warm accent used sparingly — near-white primary
    actions keep it out of the blue/purple AI-slop register. Tokens drive every
    surface; components never hardcode a hex or use a `dark:` variant — they read
    the tokens, and the theme swap re-points the tokens.
 
    next-themes runs with attribute="class": it stamps class="dark" or
-   class="light" on <html>. Dark is the default here, so `:root` already holds
-   the dark values (class="dark" resolves to :root → no separate .dark rule, and
-   no flash for default users). `.light` overrides for the light theme. */
+   class="light" on <html>. `:root` holds the DARK values (class="dark" resolves
+   to :root → no separate .dark rule); `.light` overrides them and is what a
+   default visitor gets, because ThemeProvider's defaultTheme is "light". */
 :root {
   color-scheme: dark;
   --background: #0a0a0a;
@@ -25,6 +26,24 @@
   --accent-foreground: #0a0a0a;
   --ring: #f5b544;
   --destructive: #f87171;
+
+  /* THE BOARD. Its own palette, because the diagram is a document, not chrome:
+     yellow stickers with a black keyline and a hard offset shadow, joined by a
+     blue trunk and dotted branches — roadmap.sh's visual grammar, which readers
+     of that site already know how to parse. The stickers keep their colour in
+     both themes (they are the artefact); only the paper and the ink of the
+     edges follow the theme. Black on #fcff00 / #ffe599 clears AAA either way. */
+  --canvas: #101010;
+  --node: #fcff00; /* milestone — the spine's own boxes */
+  --node-alt: #ffe599; /* topic — a milestone's branches */
+  --node-done: #dbdbdb; /* resolved: the sticker greys out and recedes */
+  --node-ink: #000000;
+  --node-line: #000000;
+  --edge: #5b9cff; /* trunk + branches; lighter than print blue for dark paper */
+  --badge-empty: #ffffff; /* untouched — a white disc, so it reads on either paper */
+  --badge-learning: #864efe;
+  --badge-done: #4f7a28;
+  --badge-skipped: #9ca3af;
 }
 
 /* Light theme — mirrors the neutral system. The amber accent is darkened
@@ -45,6 +64,10 @@
   --accent-foreground: #ffffff;
   --ring: #b45309;
   --destructive: #dc2626;
+
+  /* Board on light paper — these are roadmap.sh's own values. */
+  --canvas: #f9fafb;
+  --edge: #2a79e4;
 }
 
 @theme inline {
@@ -61,6 +84,17 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+  --color-canvas: var(--canvas);
+  --color-node: var(--node);
+  --color-node-alt: var(--node-alt);
+  --color-node-done: var(--node-done);
+  --color-node-ink: var(--node-ink);
+  --color-node-line: var(--node-line);
+  --color-edge: var(--edge);
+  --color-badge-empty: var(--badge-empty);
+  --color-badge-learning: var(--badge-learning);
+  --color-badge-done: var(--badge-done);
+  --color-badge-skipped: var(--badge-skipped);
 }
 
 /* Default border color, in the base layer so `border-<token>` utilities
@@ -107,6 +141,25 @@ body {
   .card {
     @apply rounded-2xl border border-border bg-card;
   }
+}
+
+/* A board sticker: keyline + hard offset shadow, no blur — the diagram reads as
+   printed, not as chrome. Raw CSS rather than @apply because the shadow is one
+   token-driven declaration and this is its only home. */
+.node {
+  border-radius: 6px;
+  border: 2px solid var(--node-line);
+  background: var(--node-alt);
+  color: var(--node-ink);
+  box-shadow: 4px 4px 0 0 var(--node-line);
+}
+/* The spine's own boxes are the loud yellow; branches are the pale one. */
+.node-primary {
+  background: var(--node);
+}
+/* Done and skipped both grey out: the board's job is to show what is LEFT. */
+.node-resolved {
+  background: var(--node-done);
 }
 
 /* Loading skeleton — pairs with components/skeleton.tsx. */

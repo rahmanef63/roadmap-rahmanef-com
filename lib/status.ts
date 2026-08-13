@@ -8,10 +8,10 @@ export type Mark = Status | "none";
 
 export const STATUS_ORDER: Status[] = ["learning", "done", "skipped"];
 
-// DONE RECEDES. The board's job is to show what is LEFT, so `done` greys out
-// and `learning` is the only state that spends the accent — the thing you are
-// doing now is the thing that should catch your eye. (Before this, done and
-// learning both glowed amber and the board read as "what I've touched".)
+// DONE RECEDES. The board's job is to show what is LEFT, so a resolved topic's
+// sticker goes grey while an untouched one keeps its yellow. The badge is the
+// roadmap.sh check-in-a-circle: purple while you're on it, green when it's done,
+// grey when you've decided to skip it.
 //
 // Three orthogonal signals — glyph, weight, line-through — so no state is
 // carried by hue alone (CHECKLIST §4). Line-through is `skipped` only: it is
@@ -23,20 +23,20 @@ export const STATUS_META: Record<
   learning: {
     label: "Learning",
     glyph: "•",
-    dot: "border-accent text-accent",
-    box: "border-accent/40 text-foreground",
+    dot: "border-node-line bg-badge-learning text-white",
+    box: "",
   },
   done: {
     label: "Done",
     glyph: "✓",
-    dot: "border-border-hover bg-card-hover text-muted-foreground",
-    box: "border-border text-muted-foreground",
+    dot: "border-node-line bg-badge-done text-white",
+    box: "node-resolved",
   },
   skipped: {
     label: "Skipped",
     glyph: "–",
-    dot: "border-border text-muted-foreground/70",
-    box: "border-border text-muted-foreground/70 line-through decoration-muted-foreground/40",
+    dot: "border-node-line bg-badge-skipped text-white",
+    box: "node-resolved line-through decoration-node-ink/40",
   },
 };
 

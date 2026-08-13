@@ -78,7 +78,7 @@ export function BoardHeader({
             <span
               aria-hidden
               className={cn(
-                "flex size-4.5 shrink-0 items-center justify-center rounded-full border border-border-hover text-[10px] leading-none",
+                "flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-node-line text-[10px] leading-none",
                 STATUS_META[s].dot,
               )}
             >

@@ -2,7 +2,8 @@
 
 // Thin wrapper over next-themes. attribute="class" toggles class="dark" /
 // class="light" on <html> (see app/globals.css — dark is :root, .light overrides).
-// defaultTheme="dark" preserves the template's look; disableTransitionOnChange
+// defaultTheme="light": the board is a printed-diagram metaphor and reads as
+// paper, so light is the room it was drawn in; disableTransitionOnChange
 // stops a color flash when switching. One home for the config so the picker and
 // the layout never re-declare it.
 import { ThemeProvider as NextThemesProvider } from "next-themes";
@@ -14,7 +15,7 @@ export function ThemeProvider({ children }: Props) {
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="dark"
+      defaultTheme="light"
       enableSystem
       disableTransitionOnChange
     >

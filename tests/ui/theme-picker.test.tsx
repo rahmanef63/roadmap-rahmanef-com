@@ -42,9 +42,9 @@ describe("ThemePicker", () => {
   it("marks the active theme in the accessibility tree, not just in colour", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Change theme" }));
-    // defaultTheme="dark" — components/theme-provider.tsx.
-    expect(screen.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-current", "true");
-    expect(screen.getByRole("button", { name: "Light" })).not.toHaveAttribute("aria-current");
+    // defaultTheme="light" — components/theme-provider.tsx.
+    expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Dark" })).not.toHaveAttribute("aria-current");
   });
 
   it("switches theme and moves the marker with it", async () => {
