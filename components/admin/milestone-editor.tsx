@@ -4,11 +4,17 @@
 // carries the milestone's title in its accessible name — a board has up to
 // twenty of these and six identical "Move up" buttons are unusable with a
 // screen reader and unaddressable from a test.
+//
+// The card is also a drop target, for two kinds: a milestone dropped on it takes
+// this milestone's place in the spine, and a topic dropped on it (anywhere but
+// on another topic row) joins the end of this milestone's list.
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { cn } from "@/lib/cn";
 import type { Milestone } from "@/lib/content";
-import { TopicEditor } from "./topic-editor";
+import { HANDLE, MILESTONE, TOPIC, dragProps, dropProps } from "./dnd";
+import { TopicList } from "./topic-list";
 import { useSave } from "./use-save";
 
 export function MilestoneEditor({
@@ -24,19 +30,46 @@ export function MilestoneEditor({
 }) {
   const update = useMutation(api.admin.milestones.update);
   const move = useMutation(api.admin.milestones.move);
+  const place = useMutation(api.admin.milestones.place);
   const remove = useMutation(api.admin.milestones.remove);
   const addTopic = useMutation(api.admin.topics.add);
+  const placeTopic = useMutation(api.admin.topics.place);
   const { busy, run } = useSave();
   const [title, setTitle] = useState(milestone.title);
   const [topicTitle, setTopicTitle] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [over, setOver] = useState(false);
   const name = milestone.title;
 
   return (
-    <div className="card p-5">
+    <div
+      {...dropProps(
+        {
+          [MILESTONE]: (id) =>
+            void run(() => place({ slug, milestoneId: id, toIndex: position }), "Moved."),
+          [TOPIC]: (id) =>
+            void run(
+              () => placeTopic({ slug, topicId: id, toMilestoneId: milestone.id }),
+              "Topic moved.",
+            ),
+        },
+        setOver,
+      )}
+      className={cn("card p-5", over && "outline-2 outline-offset-2 outline-accent")}
+    >
       <div className="flex flex-wrap items-center gap-2">
+        <span
+          {...dragProps(MILESTONE, milestone.id)}
+          aria-hidden
+          title={`Drag "${name}" to reorder`}
+          className={HANDLE}
+        >
+          ⠿
+        </span>
+        {/* min-w so the title stays readable when the verbs wrap onto a second
+            line — half the width of this card is the editor pane, not the page. */}
         <input
-          className="field flex-1"
+          className="field min-w-56 flex-1"
           aria-label={`Title of "${name}"`}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -104,24 +137,12 @@ export function MilestoneEditor({
         )}
       </div>
 
-      {milestone.topics.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No topics in this milestone yet.</p>
-      ) : (
-        <ol className="mt-4 space-y-2">
-          {milestone.topics.map((topic, i) => (
-            <li key={topic.id}>
-              <TopicEditor
-                slug={slug}
-                topic={topic}
-                position={i}
-                count={milestone.topics.length}
-                milestoneId={milestone.id}
-                milestones={milestones}
-              />
-            </li>
-          ))}
-        </ol>
-      )}
+      <TopicList
+        slug={slug}
+        milestoneId={milestone.id}
+        topics={milestone.topics}
+        milestones={milestones}
+      />
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input

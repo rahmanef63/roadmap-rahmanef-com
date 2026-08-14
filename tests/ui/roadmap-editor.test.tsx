@@ -3,12 +3,13 @@
 // sends the smallest correct payload, that the destructive ones ask first, and
 // that a refusal from the server is visible to the person who caused it.
 import { beforeEach, expect, test, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import { ToastProvider } from "@/components/toast";
 import { RoadmapEditor } from "@/components/admin/roadmap-editor";
+import { MILESTONE, TOPIC } from "@/components/admin/dnd";
 import type { RoadmapDoc } from "@/lib/content";
 import { MAX_LINKS_PER_TOPIC } from "@/convex/_shared/content";
 import { expectNoA11yViolations } from "./axe";
@@ -130,6 +131,71 @@ test("Add link stops at the cap without going dead", async () => {
   expect(screen.getAllByRole("textbox", { name: /^Link \d+ label$/ })).toHaveLength(
     MAX_LINKS_PER_TOPIC,
   );
+});
+
+// The drag itself is the browser's; what this pins is the wiring — which index
+// a drop reports, and that it goes to `place` (absolute) rather than `move`
+// (one step). The handles are aria-hidden by design, so they are found by their
+// title, the way a mouse finds them.
+function transfer(kind: string, id: string) {
+  return {
+    types: [kind],
+    getData: (k: string) => (k === kind ? id : ""),
+    setData: vi.fn(),
+    dropEffect: "none",
+    effectAllowed: "none",
+  };
+}
+
+const rowOf = (container: HTMLElement, title: string) =>
+  container.querySelector(`[title='Drag "${title}" to reorder']`)!.closest("li")!;
+
+test("dropping a topic on a row sends that row's index", async () => {
+  stubQuery(api.admin.roadmaps.get, frontend);
+  const place = mutation(api.admin.topics.place);
+  const { container } = renderEditor();
+
+  const target = rowOf(container, "How browsers render"); // index 2 of its milestone
+  fireEvent.drop(target, { dataTransfer: transfer(TOPIC, "http") });
+
+  // Once, with the index: the row stops the drop from also reaching the card
+  // behind it, which would have appended the topic instead.
+  expect(place).toHaveBeenCalledTimes(1);
+  expect(place).toHaveBeenCalledWith({
+    slug: "frontend",
+    topicId: "http",
+    toMilestoneId: "how-the-web-works",
+    toIndex: 2,
+  });
+});
+
+test("dropping a topic on another milestone's card appends it there", async () => {
+  stubQuery(api.admin.roadmaps.get, frontend);
+  const place = mutation(api.admin.topics.place);
+  const { container } = renderEditor();
+
+  const card = container.querySelector(`[title='Drag "HTML" to reorder']`)!.parentElement!
+    .parentElement!;
+  fireEvent.drop(card, { dataTransfer: transfer(TOPIC, "http") });
+
+  // No index: the end of the list is the only position a card-drop can mean.
+  expect(place).toHaveBeenCalledWith({
+    slug: "frontend",
+    topicId: "http",
+    toMilestoneId: "html",
+  });
+});
+
+test("dropping a milestone takes the target's place in the spine", async () => {
+  stubQuery(api.admin.roadmaps.get, frontend);
+  const place = mutation(api.admin.milestones.place);
+  const { container } = renderEditor();
+
+  const first = container.querySelector(`[title='Drag "How the web works" to reorder']`)!
+    .parentElement!.parentElement!;
+  fireEvent.drop(first, { dataTransfer: transfer(MILESTONE, "html") });
+
+  expect(place).toHaveBeenCalledWith({ slug: "frontend", milestoneId: "html", toIndex: 0 });
 });
 
 test("a refused mutation says why, where the user is looking", async () => {

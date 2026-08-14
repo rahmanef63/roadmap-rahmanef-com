@@ -16,7 +16,9 @@ type Params = { params: Promise<{ slug: string }> };
 export default async function AdminRoadmapPage({ params }: Params) {
   const { slug } = await params;
   return (
-    <main className="mx-auto max-w-4xl px-6 py-16">
+    // Wider than the rest of the app on purpose: this screen is a split — the
+    // editor on one side, the board it produces on the other.
+    <main className="mx-auto max-w-7xl px-6 py-16">
       <AdminGate>
         <RoadmapEditor slug={slug} />
       </AdminGate>

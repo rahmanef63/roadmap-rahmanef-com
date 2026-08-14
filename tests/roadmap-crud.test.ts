@@ -4,7 +4,7 @@
 // the mutations refuse — every cap and every text rule — is roadmap-limits.
 import { afterEach, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
-import { asAdmin, errorCode, setup, type Caller, type Deployment } from "./harness";
+import { asAdmin, errorCode, setup, signUp, type Caller, type Deployment } from "./harness";
 
 // Every function under test lives here; the shorthand keeps the calls on one line.
 const A = api.admin;
@@ -102,19 +102,68 @@ test("milestones and topics add, rename, move and remove", async () => {
   expect(after?.milestones[0].topics.map((x) => x.id)).toEqual([http]);
 });
 
-test("reparent moves a topic between milestones with its id intact", async () => {
+test("place moves a topic between milestones with its id intact", async () => {
   const { a } = await start();
   const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
   const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
   const html = await a.mutation(A.milestones.add, { slug, title: "HTML" });
   const http = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "HTTP" });
 
-  await a.mutation(A.topics.reparent, { slug, topicId: http, toMilestoneId: html });
+  await a.mutation(A.topics.place, { slug, topicId: http, toMilestoneId: html });
   const doc = await a.query(A.roadmaps.get, { slug });
   expect(doc?.milestones[0].topics).toEqual([]);
   // Same id => every learner who marked it keeps that mark. This is why
   // "delete and re-add" is never the answer.
   expect(doc?.milestones[1].topics[0].id).toBe(http);
+});
+
+// What a DROP sends, as opposed to a Move button: an absolute index. Both ends
+// of it matter — the position inside a milestone, and the position in the spine.
+test("place drops a topic at an index, in its own milestone or another", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
+  const html = await a.mutation(A.milestones.add, { slug, title: "HTML" });
+  const ids: string[] = [];
+  for (const title of ["HTTP", "DNS", "Browsers"]) {
+    ids.push(await a.mutation(A.topics.add, { slug, milestoneId: web, title }));
+  }
+
+  // Last to first, inside its own milestone.
+  await a.mutation(A.topics.place, { slug, topicId: ids[2], toMilestoneId: web, toIndex: 0 });
+  const reordered = await a.query(A.roadmaps.get, { slug });
+  expect(reordered?.milestones[0].topics.map((t) => t.id)).toEqual([ids[2], ids[0], ids[1]]);
+
+  // Into the OTHER milestone, at the front of an empty list.
+  await a.mutation(A.topics.place, { slug, topicId: ids[0], toMilestoneId: html, toIndex: 0 });
+  // An index past the end lands at the end rather than failing — a drop can miss.
+  await a.mutation(A.topics.place, { slug, topicId: ids[1], toMilestoneId: html, toIndex: 99 });
+  const moved = await a.query(A.roadmaps.get, { slug });
+  expect(moved?.milestones[0].topics.map((t) => t.id)).toEqual([ids[2]]);
+  expect(moved?.milestones[1].topics.map((t) => t.id)).toEqual([ids[0], ids[1]]);
+
+  // And the spine itself.
+  await a.mutation(A.milestones.place, { slug, milestoneId: html, toIndex: 0 });
+  const spine = await a.query(A.roadmaps.get, { slug });
+  expect(spine?.milestones.map((m) => m.id)).toEqual([html, web]);
+});
+
+test("a dropped topic keeps the marks that point at it", async () => {
+  const { t, a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
+  const html = await a.mutation(A.milestones.add, { slug, title: "HTML" });
+  const http = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "HTTP" });
+  await a.mutation(A.roadmaps.setPublished, { slug, published: true });
+
+  const learner = await signUp(t, "learner@example.com");
+  await learner.mutation(api.progress.set, { roadmap: slug, nodeId: http, status: "done" });
+  await a.mutation(A.topics.place, { slug, topicId: http, toMilestoneId: html, toIndex: 0 });
+
+  // The mark keys on (roadmap slug, topic id) — neither of which a move touches.
+  expect(await learner.query(api.progress.list, { roadmap: slug })).toMatchObject([
+    { nodeId: http, status: "done" },
+  ]);
 });
 
 test("removing a roadmap needs its exact title", async () => {

@@ -6,7 +6,8 @@
 // The rule this component exists to respect: the topic `id` is permanent —
 // every learner's progress row points at it by string. So the id is shown and
 // never editable, and moving a topic is "Move to milestone" (which carries the
-// id across), never delete-and-re-add.
+// id across), never delete-and-re-add. Reordering by drag lives one level up,
+// in topic-list.tsx — the list is what knows the positions.
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -34,7 +35,7 @@ export function TopicEditor({
   const update = useMutation(api.admin.topics.update);
   const setLinks = useMutation(api.admin.topics.setLinks);
   const move = useMutation(api.admin.topics.move);
-  const reparent = useMutation(api.admin.topics.reparent);
+  const place = useMutation(api.admin.topics.place);
   const remove = useMutation(api.admin.topics.remove);
   const { busy, run } = useSave();
   const [open, setOpen] = useState(false);
@@ -154,7 +155,7 @@ export function TopicEditor({
               aria-describedby={`topic-${topic.id}-parent-hint`}
               onChange={(e) =>
                 void run(
-                  () => reparent({ slug, topicId: topic.id, toMilestoneId: e.target.value }),
+                  () => place({ slug, topicId: topic.id, toMilestoneId: e.target.value }),
                   "Topic moved.",
                 )
               }

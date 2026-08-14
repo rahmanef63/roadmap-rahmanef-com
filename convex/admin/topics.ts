@@ -3,9 +3,9 @@
 //
 // The rule this file exists to enforce: a topic's `id` is permanent. Every
 // learner's progress row points at it by string (convex/schema.ts), so `update`
-// takes a title and a desc and NOTHING else, and moving a topic between
-// milestones is `reparent` — which carries the id across — rather than delete
-// and re-add, which would throw the marks away.
+// takes a title and a desc and NOTHING else, and moving a topic anywhere is
+// `place` — which carries the id across — rather than delete and re-add, which
+// would throw the marks away.
 import { ConvexError, v } from "convex/values";
 import { mutation } from "../_generated/server";
 import { LINK_TYPE, TAG } from "../schema";
@@ -14,11 +14,13 @@ import {
   MAX_LINKS_PER_TOPIC,
   MAX_TOPICS_PER_ROADMAP,
   TEXT,
+  clampIndex,
   findTopic,
   httpUrl,
   loadRoadmap,
   moveInArray,
   optionalText,
+  placeInArray,
   text,
   type Milestone,
   type Roadmap,
@@ -106,7 +108,7 @@ export const remove = mutation({
   },
 });
 
-// Within its own milestone. Crossing milestones is `reparent`, below.
+// One step, within its own milestone. Anywhere else is `place`, below.
 export const move = mutation({
   args: {
     slug: v.string(),
@@ -122,23 +124,43 @@ export const move = mutation({
   },
 });
 
-// Move a topic to another milestone WITH ITS ID, so every learner who marked it
-// keeps that mark. This is the affordance that makes "delete and re-add" never
-// the right answer.
-export const reparent = mutation({
-  args: { slug: v.string(), topicId: v.string(), toMilestoneId: v.string() },
-  handler: async (ctx, { slug, topicId, toMilestoneId }) => {
+// Put a topic somewhere — a milestone, and optionally a position inside it —
+// WITH ITS ID, so every learner who marked it keeps that mark. This is the
+// affordance that makes "delete and re-add" never the right answer, and it is
+// what a drop sends: dragging knows the target, not the number of steps.
+// No `toIndex` means "append", which is what the Move-to-milestone picker does.
+export const place = mutation({
+  args: {
+    slug: v.string(),
+    topicId: v.string(),
+    toMilestoneId: v.string(),
+    toIndex: v.optional(v.number()),
+  },
+  handler: async (ctx, { slug, topicId, toMilestoneId, toIndex }) => {
     await requireAdmin(ctx);
     const doc = await loadRoadmap(ctx, slug);
     const { m, t } = findTopic(doc, topicId);
     const to = milestoneAt(doc, toMilestoneId);
-    if (to === m) return;
+
+    // Same milestone: a reorder, and the index is read against the list the
+    // topic has already been lifted out of (placeInArray does the lifting).
+    if (to === m) {
+      const current = doc.milestones[m].topics;
+      const topics = placeInArray(current, t, toIndex ?? current.length);
+      await ctx.db.patch(doc._id, { milestones: replaceTopics(doc, m, topics) });
+      return;
+    }
+
     const topic = doc.milestones[m].topics[t];
     const milestones = doc.milestones.map((milestone, i) => {
       if (i === m) {
         return { ...milestone, topics: milestone.topics.filter((x) => x.id !== topicId) };
       }
-      if (i === to) return { ...milestone, topics: [...milestone.topics, topic] };
+      if (i === to) {
+        const topics = [...milestone.topics];
+        topics.splice(clampIndex(toIndex ?? topics.length, topics.length), 0, topic);
+        return { ...milestone, topics };
+      }
       return milestone;
     });
     await ctx.db.patch(doc._id, { milestones });

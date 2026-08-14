@@ -10,6 +10,7 @@ import {
   TEXT,
   loadRoadmap,
   moveInArray,
+  placeInArray,
   text,
 } from "../_shared/content";
 import { uniqueId } from "../_shared/ids";
@@ -64,6 +65,20 @@ export const remove = mutation({
     // ponytail: its topics go with it, and their progress rows stay behind —
     // same ceiling and same upgrade path as admin/roadmaps.ts → remove.
     await ctx.db.patch(doc._id, { milestones });
+  },
+});
+
+// What a DROP sends: an absolute position, because a drag knows where it landed
+// and not how many steps that was. `move` below stays for the buttons — the
+// keyboard path can't drag, and clamped up/down is the whole of what it needs.
+export const place = mutation({
+  args: { slug: v.string(), milestoneId: v.string(), toIndex: v.number() },
+  handler: async (ctx, { slug, milestoneId, toIndex }) => {
+    await requireAdmin(ctx);
+    const doc = await loadRoadmap(ctx, slug);
+    const at = doc.milestones.findIndex((m) => m.id === milestoneId);
+    if (at === -1) throw NOT_FOUND;
+    await ctx.db.patch(doc._id, { milestones: placeInArray(doc.milestones, at, toIndex) });
   },
 });
 

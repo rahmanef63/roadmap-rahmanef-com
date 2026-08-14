@@ -120,6 +120,28 @@ export function moveInArray<T>(items: T[], index: number, dir: "up" | "down"): T
 }
 
 /**
+ * Where an index is allowed to land. The clamp is the trust boundary: `toIndex`
+ * arrives from a drag in a browser, so a float, a NaN or a number past the end
+ * has to mean "the end", never a hole in the array.
+ */
+export function clampIndex(index: number, length: number): number {
+  if (!Number.isFinite(index)) return length;
+  return Math.max(0, Math.min(Math.trunc(index), length));
+}
+
+/**
+ * Move an item to an absolute position — what a drop does, where `moveInArray`
+ * is what a Move-up button does. Pure, and the clamp above makes every index
+ * safe, so a drop can never fail: it lands at the nearest legal spot.
+ */
+export function placeInArray<T>(items: T[], from: number, to: number): T[] {
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  next.splice(clampIndex(to, next.length), 0, item);
+  return next;
+}
+
+/**
  * What a list row needs and nothing else. The public index page and the admin
  * list both render from this — 40 full documents is a payload nobody asked for.
  */

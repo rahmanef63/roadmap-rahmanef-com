@@ -99,6 +99,10 @@ export function convexReact() {
   return {
     useQuery: (ref: AnyRef) => queries.get(getFunctionName(ref)),
     useMutation: (ref: AnyRef) => mutation(ref),
+    // The admin editor previews the real board, and the board asks who you are
+    // before it subscribes to progress. Signed out is the honest answer here:
+    // this double has no session.
+    useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
   };
 }
 

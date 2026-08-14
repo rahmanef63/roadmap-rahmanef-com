@@ -28,11 +28,12 @@ const ADMIN_CALLS: [name: string, call: (c: Caller) => Promise<unknown>][] = [
   ["milestones.update", (c) => c.mutation(A.milestones.update, { slug: "f", milestoneId: "m", title: "M" })],
   ["milestones.remove", (c) => c.mutation(A.milestones.remove, { slug: "frontend", milestoneId: "m" })],
   ["milestones.move", (c) => c.mutation(A.milestones.move, { slug: "f", milestoneId: "m", direction: "up" })],
+  ["milestones.place", (c) => c.mutation(A.milestones.place, { slug: "f", milestoneId: "m", toIndex: 0 })],
   ["topics.add", (c) => c.mutation(A.topics.add, { slug: "frontend", milestoneId: "m", title: "T" })],
   ["topics.update", (c) => c.mutation(A.topics.update, { slug: "frontend", topicId: "t", title: "T" })],
   ["topics.remove", (c) => c.mutation(A.topics.remove, { slug: "frontend", topicId: "t" })],
   ["topics.move", (c) => c.mutation(A.topics.move, { slug: "frontend", topicId: "t", direction: "up" })],
-  ["topics.reparent", (c) => c.mutation(A.topics.reparent, { slug: "f", topicId: "t", toMilestoneId: "m" })],
+  ["topics.place", (c) => c.mutation(A.topics.place, { slug: "f", topicId: "t", toMilestoneId: "m" })],
   ["topics.setLinks", (c) => c.mutation(A.topics.setLinks, { slug: "f", topicId: "t", links: [] })],
 ];
 
