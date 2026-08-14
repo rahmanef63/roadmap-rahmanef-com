@@ -23,6 +23,8 @@ const ADMIN_CALLS: [name: string, call: (c: Caller) => Promise<unknown>][] = [
   ["roadmaps.update", (c) => c.mutation(A.roadmaps.update, { slug: "frontend", title: "X" })],
   ["roadmaps.setPublished", (c) => c.mutation(A.roadmaps.setPublished, { slug: "f", published: true })],
   ["roadmaps.move", (c) => c.mutation(A.roadmaps.move, { slug: "frontend", direction: "up" })],
+  ["roadmaps.setLayout", (c) => c.mutation(A.roadmaps.setLayout, { slug: "f", layout: "free" })],
+  ["roadmaps.setPosition", (c) => c.mutation(A.roadmaps.setPosition, { slug: "f", kind: "topic", id: "t", x: 0, y: 0 })],
   ["roadmaps.remove", (c) => c.mutation(A.roadmaps.remove, { slug: "frontend", confirmTitle: "X" })],
   ["milestones.add", (c) => c.mutation(A.milestones.add, { slug: "frontend", title: "M" })],
   ["milestones.update", (c) => c.mutation(A.milestones.update, { slug: "f", milestoneId: "m", title: "M" })],

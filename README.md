@@ -20,6 +20,11 @@ Built on [`template-convex-starter`](https://github.com/rahmanef63/template-conv
   id), so the content move touched zero progress rows.
 - **Signed out is a first-class state** — the whole board renders, the marks just
   aren't there and the query is skipped.
+- **Two layouts, one board** — `auto` draws the alternating spine from the
+  outline order and maintains itself; `free` is roadmap.sh's editor, where every
+  node keeps the x/y an admin dragged it to (`convex/_shared/layout.ts` holds the
+  geometry both sides share). Switching to free seeds the coordinates the auto
+  layout was already drawing, so nothing jumps.
 
 | Route | What |
 | --- | --- |
@@ -28,14 +33,18 @@ Built on [`template-convex-starter`](https://github.com/rahmanef63/template-conv
 | `/me` | Per-roadmap progress for the signed-in user (noindex) |
 | `/login` | Sign up / sign in / password reset |
 | `/admin` | Roadmap CRUD (admin only, noindex) |
-| `/admin/[slug]` | One roadmap's milestones, topics and links |
+| `/admin/[slug]` | Split editor: outline + CRUD on the left, live board (or the drag-to-place canvas) on the right |
 
 ## Adding a roadmap
 
 1. Sign in with an admin account (see **Deploy → Admin access**) and open `/admin`.
 2. **Create roadmap** — the title becomes the slug.
-3. Add milestones, then topics, then each topic's links.
-4. **Publish**. It reaches the public site within five minutes.
+3. Add milestones, then topics, then each topic's links. Drag ⠿ to reorder;
+   the Move buttons do the same thing from the keyboard.
+4. Optional: switch the preview to **Free** and drag nodes where you want them
+   (arrow keys nudge, Shift+arrow strides). **Auto** puts the spine back and
+   keeps your coordinates for next time.
+5. **Publish**. It reaches the public site within five minutes.
 
 Two things are permanent, and the UI gives you no way to change either:
 
@@ -119,6 +128,9 @@ whoever registers it first.
   merge.
 - **`ADMIN_EMAILS` is per deployment**, so a dev or preview deployment has no
   admins until you set it there too.
+- **A free-layout board is one fixed 1000-unit canvas, scaled to fit.** On a
+  phone that means small type rather than a pan-and-zoom viewport; there is no
+  zoom control yet.
 - **No Content-Security-Policy** — it needs per-request nonces; `CHECKLIST.md` →
   Security says how to add one.
 - **Auth throttling is per email address only.** A Convex action can't see the

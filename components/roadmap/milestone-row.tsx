@@ -15,6 +15,7 @@
 import { cn } from "@/lib/cn";
 import type { Mark, Status } from "@/lib/status";
 import type { Milestone, Topic } from "@/lib/content";
+import { MilestoneSticker } from "./milestone-sticker";
 import { TopicNode } from "./topic-node";
 
 export function MilestoneRow({
@@ -44,12 +45,7 @@ export function MilestoneRow({
           left ? "sm:col-start-1" : "sm:col-start-2",
         )}
       >
-        <h2 className="node node-primary inline-flex items-center gap-2.5 px-5 py-2.5 text-sm font-semibold tracking-tight">
-          <span className="font-mono text-xs tracking-widest opacity-60">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          {milestone.title}
-        </h2>
+        <MilestoneSticker index={index} title={milestone.title} />
       </div>
 
       <ul

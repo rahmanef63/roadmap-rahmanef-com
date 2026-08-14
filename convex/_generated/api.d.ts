@@ -13,6 +13,7 @@ import type * as _shared_auth from "../_shared/auth.js";
 import type * as _shared_content from "../_shared/content.js";
 import type * as _shared_email from "../_shared/email.js";
 import type * as _shared_ids from "../_shared/ids.js";
+import type * as _shared_layout from "../_shared/layout.js";
 import type * as _shared_rateLimit from "../_shared/rateLimit.js";
 import type * as admin_milestones from "../admin/milestones.js";
 import type * as admin_roadmaps from "../admin/roadmaps.js";
@@ -35,6 +36,7 @@ declare const fullApi: ApiFromModules<{
   "_shared/content": typeof _shared_content;
   "_shared/email": typeof _shared_email;
   "_shared/ids": typeof _shared_ids;
+  "_shared/layout": typeof _shared_layout;
   "_shared/rateLimit": typeof _shared_rateLimit;
   "admin/milestones": typeof admin_milestones;
   "admin/roadmaps": typeof admin_roadmaps;

@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/errors";
 import { useToast } from "@/components/toast";
 import { nextMark, type Mark, type Status } from "@/lib/status";
 import { topicsOf, type RoadmapDoc } from "@/lib/content";
+import { BoardCanvas } from "./board-canvas";
 import { BoardHeader } from "./board-header";
 import { MilestoneRow } from "./milestone-row";
 import { TrunkBend } from "./trunk";
@@ -66,25 +67,39 @@ export function RoadmapBoard({ roadmap }: { roadmap: RoadmapDoc }) {
         onReset={reset}
       />
 
-      {/* The flow diagram on its own paper. There is no straight centre line:
-          the trunk BENDS between milestones (trunk.tsx), which is what turns a
-          list into a route. The canvas is a token, so the paper follows the
-          theme while the stickers do not. */}
-      <ol className="relative mt-10 rounded-xl bg-canvas px-4 py-10 sm:px-8">
-        {roadmap.milestones.map((m, i) => (
-          <li key={m.id}>
-            <MilestoneRow
-              milestone={m}
-              index={i}
-              marks={marks}
-              onOpen={(t) => setOpenId(t.id)}
-              onCycle={(t) => mark(t.id, nextMark(marks[t.id] ?? "none"))}
-              onMark={(t, status) => mark(t.id, status)}
-            />
-            {i < roadmap.milestones.length - 1 ? <TrunkBend toRight={i % 2 === 0} /> : null}
-          </li>
-        ))}
-      </ol>
+      {/* Two renderers, one board. "free" means an admin placed every node by
+          hand (convex/_shared/layout.ts) and we draw exactly that; anything else
+          is the automatic spine — which does NOT run straight down: the trunk
+          BENDS between milestones (trunk.tsx), which is what turns a list into a
+          route. The canvas colour is a token either way, so the paper follows
+          the theme while the stickers do not. */}
+      {roadmap.layout === "free" ? (
+        <div className="mt-10 rounded-xl bg-canvas p-4">
+          <BoardCanvas
+            roadmap={roadmap}
+            marks={marks}
+            onOpen={(t) => setOpenId(t.id)}
+            onCycle={(t) => mark(t.id, nextMark(marks[t.id] ?? "none"))}
+            onMark={(t, status) => mark(t.id, status)}
+          />
+        </div>
+      ) : (
+        <ol className="relative mt-10 rounded-xl bg-canvas px-4 py-10 sm:px-8">
+          {roadmap.milestones.map((m, i) => (
+            <li key={m.id}>
+              <MilestoneRow
+                milestone={m}
+                index={i}
+                marks={marks}
+                onOpen={(t) => setOpenId(t.id)}
+                onCycle={(t) => mark(t.id, nextMark(marks[t.id] ?? "none"))}
+                onMark={(t, status) => mark(t.id, status)}
+              />
+              {i < roadmap.milestones.length - 1 ? <TrunkBend toRight={i % 2 === 0} /> : null}
+            </li>
+          ))}
+        </ol>
+      )}
 
       <TopicPanel
         topic={open}

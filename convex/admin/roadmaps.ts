@@ -3,15 +3,18 @@
 // localStorage, so no middleware can read them), which makes this file the gate.
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
+import { LAYOUT } from "../schema";
 import { requireAdmin } from "../_shared/admin";
 import {
   MAX_ROADMAPS,
   TEXT,
+  findTopic,
   loadRoadmap,
   optionalText,
   summarize,
   text,
 } from "../_shared/content";
+import { clampPoint, seedPositions } from "../_shared/layout";
 import { uniqueId } from "../_shared/ids";
 
 // Like roadmaps.list, but drafts included and each row says which it is.
@@ -103,6 +106,62 @@ export const setPublished = mutation({
     await requireAdmin(ctx);
     const doc = await loadRoadmap(ctx, slug);
     await ctx.db.patch(doc._id, { published });
+  },
+});
+
+// Which renderer the board uses. Switching to "free" SEEDS every node with the
+// coordinates the automatic layout was already drawing it at, so the board
+// doesn't move the moment it becomes movable — and after that no node is
+// positioned by a rule, so dragging one can't shift another.
+//
+// Switching back to "auto" keeps the coordinates. They cost nothing while the
+// spine renderer ignores them, and throwing away someone's hand placement
+// because they wanted a look at the other layout would be its own bug.
+export const setLayout = mutation({
+  args: { slug: v.string(), layout: LAYOUT },
+  handler: async (ctx, { slug, layout }) => {
+    await requireAdmin(ctx);
+    const doc = await loadRoadmap(ctx, slug);
+    await ctx.db.patch(doc._id, {
+      layout,
+      ...(layout === "free" && { milestones: seedPositions(doc.milestones) }),
+    });
+  },
+});
+
+// One node, one drop. The coordinates are clamped and snapped server-side
+// (convex/_shared/layout.ts): a pointer can report anything, and a NaN in a
+// document is a board that renders nowhere.
+export const setPosition = mutation({
+  args: {
+    slug: v.string(),
+    kind: v.union(v.literal("milestone"), v.literal("topic")),
+    id: v.string(),
+    x: v.number(),
+    y: v.number(),
+  },
+  handler: async (ctx, { slug, kind, id, x, y }) => {
+    await requireAdmin(ctx);
+    const doc = await loadRoadmap(ctx, slug);
+    const at = clampPoint(x, y);
+
+    if (kind === "milestone") {
+      const m = doc.milestones.findIndex((milestone) => milestone.id === id);
+      if (m === -1) {
+        throw new ConvexError({ code: "NOT_FOUND", message: "That milestone doesn't exist." });
+      }
+      const milestones = [...doc.milestones];
+      milestones[m] = { ...milestones[m], ...at };
+      await ctx.db.patch(doc._id, { milestones });
+      return;
+    }
+
+    const { m, t } = findTopic(doc, id);
+    const topics = [...doc.milestones[m].topics];
+    topics[t] = { ...topics[t], ...at };
+    const milestones = [...doc.milestones];
+    milestones[m] = { ...milestones[m], topics };
+    await ctx.db.patch(doc._id, { milestones });
   },
 });
 

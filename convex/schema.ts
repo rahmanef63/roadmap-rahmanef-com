@@ -44,6 +44,16 @@ const link = v.object({
   url: v.string(),
 });
 
+// Where a node sits when a human placed it: canvas pixels, top-left origin, in
+// the fixed design space of convex/_shared/layout.ts. OPTIONAL on both node
+// kinds — an unplaced node falls back to the automatic position, so a board can
+// be half hand-placed without a hole in it, and a board that has never been
+// touched stores nothing at all.
+const placement = {
+  x: v.optional(v.number()),
+  y: v.optional(v.number()),
+};
+
 // `id` is the load-bearing key: progress rows point at it by string, so it is
 // generated once from the title and never changes again. The title is free to
 // change (that's the lesson from roadmap.sh's `slug@nodeId` filenames).
@@ -53,13 +63,21 @@ const topic = v.object({
   desc: v.string(),
   tag: v.optional(TAG),
   links: v.optional(v.array(link)),
+  ...placement,
 });
 
 const milestone = v.object({
   id: v.string(),
   title: v.string(),
   topics: v.array(topic),
+  ...placement,
 });
+
+// Which renderer the board uses. "auto" is the alternating spine the template
+// ships with — order in, diagram out, nothing to maintain. "free" is
+// roadmap.sh's editor: every node keeps the x/y a human dragged it to.
+// OPTIONAL because absent means "auto", so no existing document needs a write.
+export const LAYOUT = v.union(v.literal("auto"), v.literal("free"));
 
 export default defineSchema({
   ...authTables,
@@ -81,6 +99,7 @@ export default defineSchema({
     group: v.optional(v.string()), // index-page section heading; unset = "Roadmaps"
     order: v.number(),
     published: v.boolean(),
+    layout: v.optional(LAYOUT),
     milestones: v.array(milestone),
   })
     // by_slug: the board read and every admin write (uniqueness is enforced on

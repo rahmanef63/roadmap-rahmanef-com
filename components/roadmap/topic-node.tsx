@@ -15,6 +15,7 @@ export function TopicNode({
   topic,
   status,
   mirrored,
+  className,
   onOpen,
   onCycle,
   onMark,
@@ -22,6 +23,8 @@ export function TopicNode({
   topic: Topic;
   status?: Status;
   mirrored: boolean;
+  /** The canvas renderer pins every node to one height; the spine doesn't. */
+  className?: string;
   onOpen: () => void;
   onCycle: () => void;
   onMark: (status: Mark) => void;
@@ -49,6 +52,7 @@ export function TopicNode({
       className={cn(
         "node relative flex items-center px-4 py-2.5 transition-colors",
         meta?.box,
+        className,
       )}
     >
       {open ? (

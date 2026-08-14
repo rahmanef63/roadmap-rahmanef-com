@@ -4,6 +4,7 @@
 // the mutations refuse — every cap and every text rule — is roadmap-limits.
 import { afterEach, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
+import { CANVAS, NODE } from "../convex/_shared/layout";
 import { asAdmin, errorCode, setup, signUp, type Caller, type Deployment } from "./harness";
 
 // Every function under test lives here; the shorthand keeps the calls on one line.
@@ -164,6 +165,48 @@ test("a dropped topic keeps the marks that point at it", async () => {
   expect(await learner.query(api.progress.list, { roadmap: slug })).toMatchObject([
     { nodeId: http, status: "done" },
   ]);
+});
+
+// Free layout is roadmap.sh's editor: the board stops being a rule and becomes
+// coordinates. The switch is only safe if it starts from what was already on
+// screen, and a drop is only safe if the number it stores is bounded.
+test("free layout seeds every node, then stores what was dragged", async () => {
+  const { a } = await start();
+  const slug = await a.mutation(A.roadmaps.create, { title: "Frontend" });
+  const web = await a.mutation(A.milestones.add, { slug, title: "How the web works" });
+  const http = await a.mutation(A.topics.add, { slug, milestoneId: web, title: "HTTP" });
+
+  // Nothing is stored while the spine draws itself.
+  const auto = await a.query(A.roadmaps.get, { slug });
+  expect(auto?.layout).toBeUndefined();
+  expect(auto?.milestones[0].x).toBeUndefined();
+
+  await a.mutation(A.roadmaps.setLayout, { slug, layout: "free" });
+  const seeded = await a.query(A.roadmaps.get, { slug });
+  expect(seeded?.layout).toBe("free");
+  // Seeded from the automatic layout, so the board doesn't jump when it becomes
+  // movable: the milestone sits left, its topic in the opposite column.
+  expect(seeded?.milestones[0].x).toBe(CANVAS.pad);
+  expect(seeded?.milestones[0].topics[0].x).toBe(CANVAS.width - NODE.width - CANVAS.pad);
+
+  await a.mutation(A.roadmaps.setPosition, { slug, kind: "topic", id: http, x: 123, y: 457 });
+  await a.mutation(A.roadmaps.setPosition, { slug, kind: "milestone", id: web, x: -50, y: 20 });
+  const placed = await a.query(A.roadmaps.get, { slug });
+  // Snapped to the grid, and clamped inside the canvas — a pointer can report
+  // anything, including a negative or a NaN.
+  expect(placed?.milestones[0].topics[0]).toMatchObject({ x: 120, y: 460 });
+  expect(placed?.milestones[0]).toMatchObject({ x: 0, y: 20 });
+
+  await a.mutation(A.roadmaps.setPosition, { slug, kind: "topic", id: http, x: NaN, y: 1e9 });
+  const safe = await a.query(A.roadmaps.get, { slug });
+  expect(safe?.milestones[0].topics[0]).toMatchObject({ x: 0, y: CANVAS.maxHeight });
+
+  // Back to auto KEEPS the coordinates — a look at the other layout must not
+  // throw away someone's placement.
+  await a.mutation(A.roadmaps.setLayout, { slug, layout: "auto" });
+  const back = await a.query(A.roadmaps.get, { slug });
+  expect(back?.layout).toBe("auto");
+  expect(back?.milestones[0].y).toBe(20);
 });
 
 test("removing a roadmap needs its exact title", async () => {
