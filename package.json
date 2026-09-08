@@ -5,7 +5,7 @@
   "type": "module",
   "//engines": "node floor is 22.22.2, not 22: jsdom 30 (devDependency, the test DOM) declares engines ^22.22.2 || ^24.15.0 || >=26, and 22.0.x installs with a warning. Relax to >=22 the day jsdom goes.",
   "engines": {
-    "bun": ">=1.2",
+    "bun": ">=1.4.2 <2",
     "node": ">=22.22.2"
   },
   "scripts": {
@@ -53,5 +53,6 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
-  }
+  },
+  "packageManager": "bun@1.4.2"
 }
