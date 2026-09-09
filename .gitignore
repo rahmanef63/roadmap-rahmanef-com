@@ -14,3 +14,6 @@ next-env.d.ts
 # or functions move.
 .vercel
 .DS_Store
+
+# Local MSO runtime state — never commit
+.mso/
